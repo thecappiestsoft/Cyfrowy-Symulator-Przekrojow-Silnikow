@@ -1,0 +1,2182 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSPS-Fizyka – Cyfrowy Symulator Przekrojów Silników</title>
+  <meta name="description" content="Interaktywny symulator silnika elektrycznego prądu stałego i czterosuwowego silnika spalinowego (cykl Otto) dla szkół.">
+  <script>
+    // Ustaw motyw przed renderowaniem, aby uniknąć mignięcia
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('csps-theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='21' fill='none' stroke='%232a66c9' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='%232a66c9'/%3E%3Cpath d='M24 24 L35 15' stroke='%232a66c9' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <style>
+/* css/base.css */
+/* Zmienne motywów (jasny/ciemny), reset i typografia.
+   Kolory --vec-*, --metal-*, --mag-*, --st* są używane także przez rysunki na canvasie. */
+/* ===== Motywy ===== */
+:root {
+  --radius: 14px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --st0: #4aa3f0; --st1: #7b5cd6; --st2: #f08a24; --st3: #8a939e;
+}
+:root[data-theme="light"] {
+  --bg: #eef2f7; --panel: #ffffff; --panel-2: #f3f6fa; --text: #1b2533; --muted: #5d6a7c;
+  --border: #dbe2ec; --accent: #2a66c9; --accent-soft: #e3ecfa; --accent-contrast: #fff;
+  --canvas: #fbfcfe; --grid: #e4e9f0;
+  --metal: #a4adb9; --metal-dark: #6f7a88; --metal-light: #d3d9e1; --metal-edge: #4d5764;
+  --copper: #c06f2e; --vec-b: #17914c; --vec-i: #d62f2f; --vec-f: #1f5fe0;
+  --mag-n: #c9504b; --mag-s: #5f7387;
+  --warn-bg: #fff4e0; --warn-text: #8a4b00; --shadow: 0 1px 2px rgba(20,30,50,.06), 0 4px 16px rgba(20,30,50,.06);
+}
+:root[data-theme="dark"] {
+  --bg: #0d1218; --panel: #161d27; --panel-2: #1c2531; --text: #e5eaf1; --muted: #98a4b5;
+  --border: #2a3443; --accent: #5d9bff; --accent-soft: #1d2d47; --accent-contrast: #0d1218;
+  --canvas: #111821; --grid: #253041;
+  --metal: #75808e; --metal-dark: #4c5663; --metal-light: #a2acb8; --metal-edge: #c4ccd6;
+  --copper: #dd8d4b; --vec-b: #36cf78; --vec-i: #ff5a5a; --vec-f: #5b9bff;
+  --mag-n: #c55a55; --mag-s: #5e7891;
+  --warn-bg: #3a2a10; --warn-text: #ffcf8a; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: var(--font); background: var(--bg); color: var(--text);
+  line-height: 1.5; min-height: 100vh; display: flex; flex-direction: column;
+  transition: background .25s, color .25s;
+}
+button, input, select { font: inherit; color: inherit; }
+h1, h2, h3, h4 { line-height: 1.25; }
+.muted { color: var(--muted); font-size: .92em; }
+
+</style>
+  <style>
+/* css/layout.css */
+/* Nagłówek, układ siatki, karty, stopka, wersja mobilna i druk. */
+/* ===== Nagłówek ===== */
+.topbar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+.logo { width: 38px; height: 38px; color: var(--accent); flex: none; }
+.brand h1 { font-size: 1.2rem; margin: 0; }
+.subtitle { margin: 0; font-size: .82rem; color: var(--muted); }
+
+.tabs { display: flex; gap: 4px; background: var(--panel-2); padding: 4px; border-radius: 12px; border: 1px solid var(--border); flex-wrap: wrap; }
+.tab {
+  border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; cursor: pointer;
+  color: var(--muted); font-weight: 600; font-size: .92rem;
+}
+.tab:hover { color: var(--text); }
+.tab.active { background: var(--panel); color: var(--accent); box-shadow: var(--shadow); }
+
+.toggles { display: flex; gap: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--panel-2); }
+.seg-btn {
+  border: 0; background: transparent; cursor: pointer; padding: 6px 11px; font-weight: 700; font-size: .85rem;
+  color: var(--muted); display: inline-flex; align-items: center; justify-content: center; min-width: 40px;
+}
+.seg-btn + .seg-btn { border-left: 1px solid var(--border); }
+.seg-btn:hover { color: var(--text); }
+.seg-btn.active { background: var(--accent); color: var(--accent-contrast); }
+.seg-btn.icon svg { width: 18px; height: 18px; display: block; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ===== Układ ===== */
+main { flex: 1; width: 100%; max-width: 1400px; margin: 0 auto; padding: 18px 20px 30px; }
+.tab-panel[hidden] { display: none; }
+.module-title { font-size: 1.25rem; margin: 4px 0 14px; }
+.card {
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px; box-shadow: var(--shadow); min-width: 0;
+}
+.card h3 { margin: 0 0 10px; font-size: 1rem; }
+.module-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.lower-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; }
+#tab-otto > .card.info { margin-top: 16px; }
+@media (max-width: 1020px) {
+  .module-grid, .lower-grid { grid-template-columns: 1fr; }
+}
+
+
+/* ===== Stopka ===== */
+.footer { text-align: center; padding: 18px; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--border); background: var(--panel); }
+
+@media print {
+  .topbar, .footer, #tab-dc, #tab-otto, .timer, .phase-links, #printBtn { display: none !important; }
+  #tab-lesson { display: block !important; }
+  .card { box-shadow: none; border: 0; }
+}
+
+@media (max-width: 700px) {
+  .topbar { position: static; padding: 10px 12px; gap: 10px; }
+  main { padding: 12px 10px 24px; }
+  .card { padding: 12px; }
+  .sim-canvas.otto { aspect-ratio: 4 / 5; }
+  .sim-canvas.dc { aspect-ratio: 4 / 3; }
+  .chart-canvas { aspect-ratio: 4 / 3; }
+}
+
+</style>
+  <style>
+/* css/components.css */
+/* Komponenty: canvasy, legenda, pasek czasu, przyciski, panel parametrów, odczyty. */
+/* ===== Wizualizacja ===== */
+.canvas-wrap { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--canvas); }
+.sim-canvas { display: block; width: 100%; }
+.sim-canvas.dc { aspect-ratio: 16 / 9; }
+.sim-canvas.otto { aspect-ratio: 4 / 3; }
+.chart-canvas { display: block; width: 100%; aspect-ratio: 16 / 8; border-radius: 10px; background: var(--canvas); border: 1px solid var(--border); }
+.badge {
+  display: block; margin-top: 10px; min-height: 2.1em;
+  padding: 5px 10px; border-radius: 8px; font-size: .85rem; font-weight: 600;
+  background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.badge.ok { border-color: color-mix(in srgb, var(--vec-b) 60%, var(--border)); color: var(--vec-b); }
+.badge.dead { border-color: #e39a1b; color: #d27f00; background: color-mix(in srgb, #ffb12a 14%, var(--panel)); }
+.badge.stop { color: var(--muted); }
+
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 10px 0 0; font-size: .9rem; }
+.legend.small { font-size: .82rem; gap: 4px 14px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 6px; border-radius: 3px; display: inline-block; }
+.sw-b { background: var(--vec-b); } .sw-i { background: var(--vec-i); } .sw-f { background: var(--vec-f); }
+.c-b { color: var(--vec-b); } .c-i { color: var(--vec-i); } .c-f { color: var(--vec-f); }
+
+/* ===== Pasek czasu ===== */
+.timebar {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 12px; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; border: 1px solid var(--border);
+}
+.tb-group { display: flex; align-items: center; gap: 6px; }
+.tb-step { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); margin-left: 6px; }
+.tb-step select { padding: 4px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); }
+.tb-speed { flex: 1; min-width: 240px; display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; }
+.tb-speed .tb-label { font-weight: 600; font-size: .88rem; }
+.tb-speed .tb-ends { grid-column: 2; display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
+.tb-readout { grid-column: 1 / -1; font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.btn {
+  border: 1px solid var(--border); background: var(--panel); border-radius: 9px; padding: 6px 12px; cursor: pointer;
+  font-weight: 600; font-size: .88rem; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.08); color: var(--accent-contrast); }
+.btn.icon { padding: 6px 9px; }
+.btn.icon svg { width: 18px; height: 18px; display: block; }
+
+/* ===== Panel boczny ===== */
+.side h3:not(:first-child) { margin-top: 18px; }
+.field { margin-bottom: 14px; }
+.field label, .field-label { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; font-weight: 600; margin-bottom: 4px; }
+.field output { color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+.polarity-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pol-text { font-size: .88rem; color: var(--muted); }
+.readouts { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 1.1fr); gap: 5px 12px; margin: 0; font-size: .88rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.warn { margin: 14px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); font-size: .85rem; }
+
+
+/* ===== Info ===== */
+.info p { margin: 0 0 10px; }
+.info p:last-child { margin-bottom: 0; }
+.info ul, .info ol { margin: 0 0 10px; padding-left: 22px; }
+.info li { margin-bottom: 6px; }
+
+</style>
+  <style>
+/* css/modules.css */
+/* Elementy modułów: pasek cyklu Otto, tabela suwów, scenariusz lekcji. */
+/* ===== Pasek cyklu Otto ===== */
+.cycle-bar { position: relative; display: flex; margin-top: 10px; height: 26px; border-radius: 8px; overflow: hidden; font-size: .78rem; font-weight: 700; }
+.cb-seg { flex: 1; display: flex; align-items: center; justify-content: center; color: #fff; opacity: .55; transition: opacity .2s; }
+.cb-seg.active { opacity: 1; }
+.cb-seg.s0 { background: var(--st0); } .cb-seg.s1 { background: var(--st1); } .cb-seg.s2 { background: var(--st2); } .cb-seg.s3 { background: var(--st3); }
+.cb-marker { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--text); box-shadow: 0 0 0 1px var(--panel); }
+.cb-spark { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #ffe14d; }
+
+/* ===== Tabela suwów ===== */
+.table-wrap { overflow-x: auto; }
+.stroke-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.stroke-table th, .stroke-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.stroke-table th { color: var(--muted); font-weight: 600; background: var(--panel-2); }
+.stroke-table tr { transition: background .2s; }
+.stroke-table tr.active td { background: var(--accent-soft); }
+.stroke-table tr.active td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+.v-open { color: var(--vec-b); font-weight: 700; }
+.v-closed { color: var(--muted); }
+
+
+/* ===== Scenariusz ===== */
+.lesson-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .lesson-grid { grid-template-columns: 1fr; } }
+.lesson-grid .card h3:not(:first-child) { margin-top: 20px; }
+.timer { text-align: center; padding: 6px 0 4px; }
+.timer-phase { color: var(--muted); font-weight: 600; }
+.timer-clock { font-size: 3rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+.timer-track { display: flex; gap: 4px; height: 10px; margin: 6px 0 14px; }
+.tt-seg { background: var(--panel-2); border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.tt-fill { height: 100%; width: 0; background: var(--accent); }
+.timer-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.phases { padding-left: 22px; margin: 0; }
+.phases li { padding: 8px 10px; border-radius: 10px; margin-bottom: 6px; }
+.phases li.current { background: var(--accent-soft); }
+.phases h4 { margin: 0 0 4px; }
+.phases p { margin: 0; }
+.phase-links { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+#printBtn { margin-top: 6px; }
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="3"/>
+        <path d="M24 9v6M24 33v6M9 24h6M33 24h6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="24" cy="24" r="6" fill="currentColor"/>
+        <path d="M24 24 L35 15" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1 data-i18n="appTitle">CSPS-Fizyka</h1>
+        <p class="subtitle" data-i18n="appSubtitle"></p>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" role="tab" data-tab="dc" aria-selected="true" data-i18n="tabDC"></button>
+      <button class="tab" role="tab" data-tab="otto" aria-selected="false" data-i18n="tabOtto"></button>
+      <button class="tab" role="tab" data-tab="lesson" aria-selected="false" data-i18n="tabLesson"></button>
+    </nav>
+
+    <div class="toggles">
+      <div class="seg" role="group" data-i18n-aria="langGroup">
+        <button class="seg-btn" data-lang="pl" lang="pl">PL</button>
+        <button class="seg-btn" data-lang="en" lang="en">EN</button>
+      </div>
+      <div class="seg" role="group" data-i18n-aria="themeGroup">
+        <button class="seg-btn icon" data-theme-btn="light" data-i18n-title="themeLight">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+        </button>
+        <button class="seg-btn icon" data-theme-btn="dark" data-i18n-title="themeDark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= MODUŁ A: SILNIK DC ================= -->
+    <section id="tab-dc" class="tab-panel active" role="tabpanel">
+      <h2 class="module-title" data-i18n="dcTitle"></h2>
+      <div class="module-grid">
+        <div class="card viz-card">
+          <div class="canvas-wrap">
+            <canvas id="dcCanvas" class="sim-canvas dc"></canvas>
+          </div>
+          <div id="dcBadge" class="badge" role="status"></div>
+          <ul class="legend">
+            <li><span class="sw sw-b"></span><b>B</b> – <span data-i18n="legendB"></span></li>
+            <li><span class="sw sw-i"></span><b>I</b> – <span data-i18n="legendI"></span></li>
+            <li><span class="sw sw-f"></span><b>F</b> – <span data-i18n="legendF"></span></li>
+          </ul>
+          <div class="timebar" id="dcTime"></div>
+        </div>
+
+        <aside class="card side">
+          <h3 data-i18n="params"></h3>
+          <div class="field">
+            <label for="dcU"><span data-i18n="voltage"></span> <output id="dcUOut"></output></label>
+            <input type="range" id="dcU" min="0" max="12" step="0.5" value="6">
+          </div>
+          <div class="field">
+            <label for="dcN"><span data-i18n="turns"></span> <output id="dcNOut"></output></label>
+            <input type="range" id="dcN" min="1" max="50" step="1" value="20">
+          </div>
+          <div class="field">
+            <span class="field-label" data-i18n="polarity"></span>
+            <div class="polarity-row">
+              <span id="dcPolText" class="pol-text"></span>
+              <button class="btn" id="dcPol" data-i18n="reversePolarity"></button>
+            </div>
+          </div>
+
+          <h3 data-i18n="measurements"></h3>
+          <dl class="readouts" id="dcReadouts">
+            <dt data-i18n="rAngle"></dt><dd data-r="angle"></dd>
+            <dt data-i18n="rResistance"></dt><dd data-r="R"></dd>
+            <dt data-i18n="rCurrent"></dt><dd data-r="I"></dd>
+            <dt data-i18n="rEmf"></dt><dd data-r="E"></dd>
+            <dt data-i18n="rTorque"></dt><dd data-r="tau"></dd>
+            <dt data-i18n="rSpeed"></dt><dd data-r="rpm"></dd>
+            <dt data-i18n="rDirection"></dt><dd data-r="dir"></dd>
+          </dl>
+        </aside>
+      </div>
+
+      <div class="lower-grid">
+        <div class="card">
+          <h3 data-i18n="torqueChart"></h3>
+          <canvas id="dcChart" class="chart-canvas"></canvas>
+        </div>
+        <div class="card info" data-i18n-html="dcInfoHtml"></div>
+      </div>
+    </section>
+
+    <!-- ================= MODUŁ B: SILNIK OTTO ================= -->
+    <section id="tab-otto" class="tab-panel" role="tabpanel" hidden>
+      <h2 class="module-title" data-i18n="ottoTitle"></h2>
+      <div class="module-grid">
+        <div class="card viz-card">
+          <div class="canvas-wrap">
+            <canvas id="ottoCanvas" class="sim-canvas otto"></canvas>
+          </div>
+          <div id="ottoBadge" class="badge" role="status"></div>
+          <div class="cycle-bar" id="cycleBar" aria-hidden="true">
+            <div class="cb-seg s0"><span data-i18n="s0"></span></div>
+            <div class="cb-seg s1"><span data-i18n="s1"></span></div>
+            <div class="cb-seg s2"><span data-i18n="s2"></span></div>
+            <div class="cb-seg s3"><span data-i18n="s3"></span></div>
+            <div class="cb-spark" id="cbSpark" title="⚡"></div>
+            <div class="cb-marker" id="cbMarker"></div>
+          </div>
+          <div class="timebar" id="ottoTime"></div>
+        </div>
+
+        <aside class="card side">
+          <h3 data-i18n="params"></h3>
+          <div class="field">
+            <label for="otEps"><span data-i18n="compression"></span> <output id="otEpsOut"></output></label>
+            <input type="range" id="otEps" min="6" max="14" step="0.5" value="10">
+          </div>
+          <div class="field">
+            <label for="otAdv"><span data-i18n="advance"></span> <output id="otAdvOut"></output></label>
+            <input type="range" id="otAdv" min="0" max="45" step="1" value="25">
+          </div>
+          <div class="field">
+            <label for="otRpm"><span data-i18n="idle"></span> <output id="otRpmOut"></output></label>
+            <input type="range" id="otRpm" min="600" max="1200" step="50" value="800">
+          </div>
+
+          <h3 data-i18n="measurements"></h3>
+          <dl class="readouts" id="otReadouts">
+            <dt data-i18n="rStroke"></dt><dd data-r="stroke"></dd>
+            <dt data-i18n="rCrank"></dt><dd data-r="crank"></dd>
+            <dt data-i18n="rPiston"></dt><dd data-r="piston"></dd>
+            <dt data-i18n="rPressure"></dt><dd data-r="p"></dd>
+            <dt data-i18n="rVolume"></dt><dd data-r="V"></dd>
+            <dt data-i18n="rTemp"></dt><dd data-r="T"></dd>
+            <dt data-i18n="rPeak"></dt><dd data-r="peak"></dd>
+            <dt data-i18n="rWork"></dt><dd data-r="W"></dd>
+            <dt data-i18n="rEff"></dt><dd data-r="eff"></dd>
+            <dt data-i18n="rEffOtto"></dt><dd data-r="effOtto"></dd>
+            <dt data-i18n="rTorqueAvg"></dt><dd data-r="tq"></dd>
+            <dt data-i18n="rPower"></dt><dd data-r="P"></dd>
+          </dl>
+          <p class="warn" id="otWarn" hidden></p>
+        </aside>
+      </div>
+
+      <div class="lower-grid">
+        <div class="card">
+          <h3 data-i18n="pvChart"></h3>
+          <canvas id="pvChart" class="chart-canvas"></canvas>
+          <ul class="legend small">
+            <li><span class="sw" style="background:var(--st0)"></span><span data-i18n="s0"></span></li>
+            <li><span class="sw" style="background:var(--st1)"></span><span data-i18n="s1"></span></li>
+            <li><span class="sw" style="background:var(--st2)"></span><span data-i18n="s2"></span></li>
+            <li><span class="sw" style="background:var(--st3)"></span><span data-i18n="s3"></span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3 data-i18n="strokeTable"></h3>
+          <div class="table-wrap">
+            <table class="stroke-table" id="strokeTable">
+              <thead>
+                <tr>
+                  <th data-i18n="thStroke"></th>
+                  <th data-i18n="thPiston"></th>
+                  <th data-i18n="thIntake"></th>
+                  <th data-i18n="thExhaust"></th>
+                  <th data-i18n="thPhen"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-stroke="0"><td><b>1. <span data-i18n="s0"></span></b></td><td data-i18n="posDown"></td><td class="v-open" data-i18n="open"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph0"></td></tr>
+                <tr data-stroke="1"><td><b>2. <span data-i18n="s1"></span></b></td><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph1"></td></tr>
+                <tr data-stroke="2"><td><b>3. <span data-i18n="s2"></span></b></td><td data-i18n="posDown"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph2"></td></tr>
+                <tr data-stroke="3"><td><b>4. <span data-i18n="s3"></span></b></td><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-open" data-i18n="open"></td><td data-i18n="ph3"></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card info" data-i18n-html="ottoInfoHtml"></div>
+    </section>
+
+    <!-- ================= SCENARIUSZ LEKCJI ================= -->
+    <section id="tab-lesson" class="tab-panel" role="tabpanel" hidden>
+      <h2 class="module-title" data-i18n="lessonTitle"></h2>
+      <div class="lesson-grid">
+        <div class="card">
+          <h3 data-i18n="timerTitle"></h3>
+          <div class="timer">
+            <div class="timer-phase" id="timerPhase"></div>
+            <div class="timer-clock" id="timerClock">10:00</div>
+            <div class="timer-track">
+              <div class="tt-seg" style="flex:10"><div class="tt-fill" id="ttFill0"></div></div>
+              <div class="tt-seg" style="flex:25"><div class="tt-fill" id="ttFill1"></div></div>
+              <div class="tt-seg" style="flex:10"><div class="tt-fill" id="ttFill2"></div></div>
+            </div>
+            <div class="timer-btns">
+              <button class="btn primary" id="timerStart" data-i18n="timerStart"></button>
+              <button class="btn" id="timerNext" data-i18n="timerNext"></button>
+              <button class="btn" id="timerReset" data-i18n="reset"></button>
+            </div>
+          </div>
+          <h3 data-i18n="goalsTitle"></h3>
+          <div class="info" data-i18n-html="goalsHtml"></div>
+        </div>
+        <div class="card">
+          <h3 data-i18n="scenarioTitle"></h3>
+          <ol class="phases">
+            <li data-phase="0"><h4 data-i18n="phase1Title"></h4><div data-i18n-html="phase1Html"></div></li>
+            <li data-phase="1"><h4 data-i18n="phase2Title"></h4><div data-i18n-html="phase2Html"></div>
+              <div class="phase-links">
+                <button class="btn" data-goto="dc" data-i18n="gotoDC"></button>
+                <button class="btn" data-goto="otto" data-i18n="gotoOtto"></button>
+              </div>
+            </li>
+            <li data-phase="2"><h4 data-i18n="phase3Title"></h4><div data-i18n-html="phase3Html"></div></li>
+          </ol>
+          <h3 data-i18n="worksheetTitle"></h3>
+          <div class="info" data-i18n-html="worksheetHtml"></div>
+          <button class="btn" id="printBtn" data-i18n="printSheet"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">© 2026 CappySoft.pl</footer>
+
+  <!-- Kolejność ma znaczenie: narzędzia → słowniki → rdzeń → moduły → app.js -->
+  <script>
+/* js/core/utils.js */
+'use strict';
+/**
+ * Narzędzia wspólne + przestrzeń nazw aplikacji.
+ * Wszystkie moduły zapisują się w window.CSPS (bez bundlera, działa też z file://).
+ */
+window.CSPS = window.CSPS || {};
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const TAU = Math.PI * 2, DEG = Math.PI / 180;
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mixRGB = (c1, c2, t) => c1.map((v, i) => Math.round(lerp(v, c2[i], clamp(t, 0, 1))));
+  const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const mod = (a, m) => ((a % m) + m) % m;
+
+  const store = {
+    get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* brak dostępu */ } }
+  };
+
+  /** Ustawia tekst elementu [data-r="key"] wewnątrz root (tylko gdy się zmienił). */
+  function setR(root, key, val) { const el = $(`[data-r="${key}"]`, root); if (el && el.textContent !== val) el.textContent = val; }
+
+  CSPS.util = { $, $$, TAU, DEG, clamp, lerp, mixRGB, rgba, mod, store, setR };
+  CSPS.modules = {};   // rejestr modułów symulacji (patrz js/app.js)
+})();
+
+</script>
+  <script>
+/* js/i18n/pl.js */
+'use strict';
+/** Słownik: polski. Klucze muszą być takie same we wszystkich językach (brakujące → polski). */
+window.CSPS = window.CSPS || {};
+CSPS.translations = CSPS.translations || {};
+CSPS.translations.pl = {
+    rpmUnit: 'obr/min',
+    docTitle: 'CSPS-Fizyka – Cyfrowy Symulator Przekrojów Silników',
+    appTitle: 'CSPS-Fizyka',
+    appSubtitle: 'Cyfrowy Symulator Przekrojów Silników',
+    tabDC: 'Silnik elektryczny DC',
+    tabOtto: 'Silnik spalinowy (Otto)',
+    tabLesson: 'Scenariusz lekcji',
+    langGroup: 'Język',
+    themeGroup: 'Motyw',
+    themeLight: 'Motyw jasny',
+    themeDark: 'Motyw ciemny',
+
+    params: 'Parametry',
+    measurements: 'Pomiary',
+    reset: 'Reset',
+
+    /* Sterowanie czasem */
+    play: 'Odtwórz (spacja)',
+    pause: 'Pauza (spacja)',
+    stepBack: 'Krok wstecz (←)',
+    stepFwd: 'Krok naprzód (→)',
+    stepSize: 'Krok',
+    slowMotion: 'Slow motion',
+    slowest: '1 obrót / 10 s',
+    realTime: '1:1',
+    speedSlow: 'Tempo 1:{ratio} · 1 obrót = {period} s',
+    speedReal: 'Czas rzeczywisty 1:1 · 1 obrót = {period} s',
+    speedStopped: 'Wirnik nie obraca się',
+    strobe: 'Przy dużej prędkości obraz może sprawiać wrażenie zatrzymanego (efekt stroboskopowy).',
+    paused: 'PAUZA',
+
+    /* Moduł A */
+    dcTitle: 'Moduł A: Silnik elektryczny prądu stałego (DC)',
+    voltage: 'Napięcie zasilania U',
+    turns: 'Liczba zwojów ramki n',
+    polarity: 'Biegunowość magnesów stojana',
+    polNormal: 'N po lewej · S po prawej',
+    polReversed: 'S po lewej · N po prawej',
+    reversePolarity: 'Odwróć',
+    legendB: 'indukcja pola magnetycznego',
+    legendI: 'natężenie prądu w ramce',
+    legendF: 'siła elektrodynamiczna (Lorentza)',
+    rAngle: 'Kąt ramki φ',
+    rResistance: 'Opór uzwojenia R',
+    rCurrent: 'Natężenie prądu I',
+    rEmf: 'SEM indukcji (wsteczna)',
+    rTorque: 'Moment obrotowy M',
+    rSpeed: 'Prędkość obrotowa',
+    rDirection: 'Kierunek obrotów',
+    dirCW: 'zgodnie z ruchem wskazówek zegara',
+    dirCCW: 'przeciwnie do ruchu wskazówek zegara',
+    dirNone: '—',
+    stateContact: 'Szczotki stykają się z komutatorem – prąd płynie',
+    stateDead: 'Martwy punkt – prąd w ramce chwilowo odcięty',
+    stateStopped: 'Silnik stoi – moment siły elektrodynamicznej nie pokonuje tarcia',
+    stateNoVoltage: 'Brak napięcia zasilania',
+    torqueChart: 'Wykres momentu obrotowego M(φ)',
+    torqueAxis: 'M [mN·m]',
+    angleAxis: 'kąt ramki φ [°]',
+    deadPoint: 'martwy punkt',
+    commutator: 'komutator',
+    brushes: 'szczotki',
+    frontView: 'Widok od strony komutatora',
+    outOfPage: '⊙ prąd do nas',
+    intoPage: '⊗ prąd od nas',
+    meanLine: 'średnio',
+    dcInfoHtml: `
+      <h3>Jak to działa?</h3>
+      <p><b>Siła elektrodynamiczna.</b> Na przewodnik z prądem <b class="c-i">I</b> umieszczony w polu magnetycznym
+      <b class="c-b">B</b> działa siła <b class="c-f">F = n·B·I·L</b>. Jej zwrot wyznacza <b>reguła lewej dłoni</b>:
+      linie pola wchodzą w dłoń, cztery palce wskazują kierunek prądu, a odchylony kciuk – zwrot siły.
+      Siły działające na dwa boki ramki mają przeciwne zwroty i tworzą parę sił obracającą ramkę.</p>
+      <p><b>Martwy punkt.</b> Gdy ramka jest pionowa, siły leżą w jednej linii z osią obrotu – ich moment jest równy zeru.
+      Właśnie wtedy szczotki trafiają na przerwy w <b>komutatorze</b> (pierścieniu rozciętym) i prąd zostaje chwilowo odcięty.
+      Ramka mija ten punkt dzięki bezwładności, a po jego przekroczeniu komutator zamienia połączenia – prąd w ramce
+      i siły zmieniają zwrot, więc moment znowu napędza ramkę w tę samą stronę.</p>
+      <p><b>Do zbadania:</b> większe napięcie → większy prąd i szybsze obroty; odwrócenie biegunowości magnesów →
+      odwrócenie kierunku obrotów; więcej zwojów → większy moment rozruchowy, ale mniejsza prędkość bez obciążenia
+      (rośnie siła elektromotoryczna indukcji skierowana przeciwnie do napięcia zasilania).</p>`,
+
+    /* Moduł B */
+    ottoTitle: 'Moduł B: Czterosuwowy silnik spalinowy (cykl Otto)',
+    compression: 'Stopień sprężania ε',
+    advance: 'Wyprzedzenie zapłonu (przed ZZ)',
+    idle: 'Obroty biegu jałowego',
+    rStroke: 'Suw',
+    rCrank: 'Kąt obrotu wału',
+    rPiston: 'Położenie tłoka',
+    rPressure: 'Ciśnienie p',
+    rVolume: 'Objętość V',
+    rTemp: 'Temperatura gazu T',
+    rPeak: 'Ciśnienie maksymalne',
+    rWork: 'Praca netto na cykl',
+    rEff: 'Sprawność cyklu (model)',
+    rEffOtto: 'Sprawność teoretyczna Otto',
+    rTorqueAvg: 'Średni moment obrotowy',
+    rPower: 'Moc',
+    s0: 'Ssanie', s1: 'Sprężanie', s2: 'Praca', s3: 'Wydech',
+    TDC: 'ZZ', BDC: 'ZW',
+    tdcLong: 'ZZ – zwrot zewnętrzny', bdcLong: 'ZW – zwrot wewnętrzny',
+    open: 'OTWARTY', closed: 'ZAMKNIĘTY',
+    posDown: 'Ruch w dół (od ZZ do ZW)',
+    posUp: 'Ruch w górę (od ZW do ZZ)',
+    pistonDown: '{pct}% skoku od ZZ, ruch w dół',
+    pistonUp: '{pct}% skoku od ZZ, ruch w górę',
+    ph0: 'Wpływ błękitnej mieszanki paliwowo-powietrznej pod wpływem podciśnienia.',
+    ph1: 'Gwałtowny wzrost ciśnienia i temperatury (adiabatyczne sprężanie), gaz zmienia kolor na ciemniejszy.',
+    ph2: 'Iskra ze świecy zapłonowej, rozbłysk (eksplozja), wysokie ciśnienie pcha tłok generując pracę mechaniczną.',
+    ph3: 'Tłok wypycha szare spaliny przez otwarty zawór wylotowy.',
+    strokeTable: 'Etapy pracy silnika',
+    thStroke: 'Nazwa suwu', thPiston: 'Pozycja tłoka', thIntake: 'Zawór ssący', thExhaust: 'Zawór wydechowy', thPhen: 'Zjawisko fizyczne / wizualne',
+    pvChart: 'Wykres p-V (ciśnienie od objętości)',
+    pAxis: 'p [bar]', vAxis: 'V [cm³]',
+    ignition: 'zapłon',
+    lblIntakeValve: 'zawór ssący',
+    lblExhaustValve: 'zawór wydechowy',
+    lblSpark: 'świeca zapłonowa',
+    lblPiston: 'tłok',
+    lblRod: 'korbowód',
+    lblCrank: 'wał korbowy',
+    lblIntake: 'mieszanka',
+    lblExhaust: 'spaliny',
+    lblSparkNow: 'ISKRA!',
+    knockWarn: '⚠ Bardzo wysokie ciśnienie szczytowe – w prawdziwym silniku groziłoby spalanie stukowe (detonacyjne).',
+    lateWarn: '⚠ Zbyt późny zapłon – spalanie trwa jeszcze w czasie suwu pracy, więc sprawność spada. Optimum w tym modelu ≈ {opt}° przed ZZ.',
+    earlyWarn: '⚠ Zbyt wczesny zapłon – ciśnienie rośnie jeszcze przed ZZ i hamuje tłok (praca ujemna). Optimum w tym modelu ≈ {opt}° przed ZZ.',
+    ottoInfoHtml: `
+      <h3>Jak to działa?</h3>
+      <p>W czasie dwóch obrotów wału korbowego (720°) tłok wykonuje cztery suwy. Tylko <b>suw pracy</b> dostarcza energii –
+      pozostałe suwy odbywają się kosztem energii zgromadzonej w kole zamachowym.</p>
+      <p><b>Wykres p-V</b> pokazuje cykl: ssanie przy lekkim podciśnieniu, <b>sprężanie adiabatyczne</b> (pV<sup>γ</sup> = const,
+      ciśnienie i temperatura szybko rosną), <b>spalanie</b> – niemal <b>izochoryczny</b> skok ciśnienia w pobliżu ZZ,
+      <b>rozprężanie adiabatyczne</b> (praca nad tłokiem), a następnie gwałtowny spadek ciśnienia po otwarciu zaworu wydechowego.
+      Pole wewnątrz pętli to praca użyteczna wykonana w jednym cyklu – zamiana energii wewnętrznej spalin na energię mechaniczną.</p>
+      <p><b>Do zbadania:</b> jak stopień sprężania wpływa na sprawność i ciśnienie maksymalne? Przy jakim wyprzedzeniu zapłonu
+      praca netto jest największa? Dlaczego iskra pojawia się <i>przed</i> ZZ?</p>
+      <p class="muted">Model uproszczony: gaz doskonały (γ = 1,4), pojemność skokowa 500 cm³, spalanie opisane funkcją Wiebego (50° obrotu wału),
+      zawory otwierają się dokładnie w zwrotach tłoka.</p>`,
+
+    /* Scenariusz */
+    lessonTitle: 'Propozycja scenariusza lekcji (45 minut)',
+    timerTitle: 'Minutnik lekcji',
+    timerStart: 'Start',
+    timerPause: 'Pauza',
+    timerNext: 'Następna faza',
+    timerPhase: 'Faza {n} z 3: {name}',
+    timerDone: 'Koniec lekcji',
+    phaseShort0: 'wprowadzenie',
+    phaseShort1: 'praca z symulatorem',
+    phaseShort2: 'podsumowanie',
+    goalsTitle: 'Cele edukacyjne',
+    goalsHtml: `
+      <p>Symulator zastępuje kosztowne i trudne w utrzymaniu modele fizyczne i realizuje podstawę programową fizyki w zakresie:</p>
+      <ul>
+        <li><b>Elektromagnetyzmu:</b> siła elektrodynamiczna (siła Lorentza), rola komutatora w silniku prądu stałego,
+        kierunek linii pola magnetycznego i przepływu prądu.</li>
+        <li><b>Termodynamiki:</b> przemiany gazowe (izochoryczna, adiabatyczna), zasada zachowania energii, zamiana energii
+        wewnętrznej (spalanie mieszanki) na energię mechaniczną (ruch tłoka).</li>
+      </ul>
+      <p class="muted">Grupa docelowa: uczniowie klas 7–8 szkoły podstawowej oraz szkół ponadpodstawowych.</p>`,
+    scenarioTitle: 'Przebieg lekcji',
+    phase1Title: 'Faza organizacyjno-wprowadzająca (10 min)',
+    phase1Html: `<p>Przypomnienie pojęć: siła elektrodynamiczna, cykl pracy silnika cieplnego. Sformułowanie problemu:
+      <i>Jak zamienić ruch zmienny / energię niewidoczną na ciągły ruch obrotowy?</i></p>`,
+    phase2Title: 'Faza badawcza z symulatorem (25 min)',
+    phase2Html: `<p>Praca indywidualna lub w parach z arkuszem pytań. Uczniowie zwalniają bieg silnika elektrycznego
+      i badają zachowanie wektorów w położeniu pionowym ramki. Następnie przechodzą do silnika spalinowego
+      i analizują wykres p-V w korelacji z położeniem tłoka.</p>`,
+    phase3Title: 'Faza podsumowująca (10 min)',
+    phase3Html: `<p>Wyciągnięcie wniosków, ocena pracy uczniów, zapisanie kluczowej roli komutatora oraz suwu pracy
+      jako jedynego etapu dostarczającego energię.</p>`,
+    gotoDC: 'Otwórz silnik DC',
+    gotoOtto: 'Otwórz silnik Otto',
+    worksheetTitle: 'Arkusz pytań dla uczniów',
+    worksheetHtml: `<ol class="worksheet">
+      <li>Ustaw suwak <i>slow motion</i> w skrajnym lewym położeniu. Jak zmieniają się zwroty wektorów <b>I</b> i <b>F</b>, gdy ramka przechodzi przez położenie pionowe?</li>
+      <li>Zatrzymaj symulację w martwym punkcie (pauza i krok co 5°). Ile wynosi natężenie prądu w ramce? Dlaczego ramka mimo to nie zatrzymuje się?</li>
+      <li>Odwróć biegunowość magnesów. Co stało się z kierunkiem obrotów? Sprawdź odpowiedź regułą lewej dłoni.</li>
+      <li>Zmniejszaj napięcie zasilania. Przy jakim napięciu silnik przestaje się obracać? Jak to wytłumaczysz?</li>
+      <li>W silniku spalinowym odczytaj, w których suwach zawory są otwarte. Który suw jest jedynym dostarczającym energii?</li>
+      <li>Krokowo przejdź przez suw sprężania. Jak zmieniają się ciśnienie, objętość i temperatura gazu? Jak nazywa się ta przemiana?</li>
+      <li>Zmień stopień sprężania z 6 na 12. Jak zmieniły się pole pętli na wykresie p-V oraz sprawność?</li>
+      <li>Znajdź wyprzedzenie zapłonu, przy którym praca netto na cykl jest największa. Dlaczego zbyt wczesny zapłon jest niekorzystny?</li>
+    </ol>`,
+    printSheet: 'Drukuj arkusz'
+};
+
+</script>
+  <script>
+/* js/i18n/en.js */
+'use strict';
+/** Słownik: English. Klucze muszą być takie same we wszystkich językach (brakujące → polski). */
+window.CSPS = window.CSPS || {};
+CSPS.translations = CSPS.translations || {};
+CSPS.translations.en = {
+    rpmUnit: 'rpm',
+    docTitle: 'CSPS-Physics – Digital Engine Cross-Section Simulator',
+    appTitle: 'CSPS-Physics',
+    appSubtitle: 'Digital Engine Cross-Section Simulator',
+    tabDC: 'DC electric motor',
+    tabOtto: 'Combustion engine (Otto)',
+    tabLesson: 'Lesson plan',
+    langGroup: 'Language',
+    themeGroup: 'Theme',
+    themeLight: 'Light theme',
+    themeDark: 'Dark theme',
+
+    params: 'Parameters',
+    measurements: 'Measurements',
+    reset: 'Reset',
+
+    play: 'Play (space)',
+    pause: 'Pause (space)',
+    stepBack: 'Step back (←)',
+    stepFwd: 'Step forward (→)',
+    stepSize: 'Step',
+    slowMotion: 'Slow motion',
+    slowest: '1 rev / 10 s',
+    realTime: '1:1',
+    speedSlow: 'Speed 1:{ratio} · 1 revolution = {period} s',
+    speedReal: 'Real time 1:1 · 1 revolution = {period} s',
+    speedStopped: 'The rotor is not turning',
+    strobe: 'At high speed the image may appear frozen (stroboscopic effect).',
+    paused: 'PAUSED',
+
+    dcTitle: 'Module A: Direct current (DC) electric motor',
+    voltage: 'Supply voltage U',
+    turns: 'Number of coil turns n',
+    polarity: 'Stator magnet polarity',
+    polNormal: 'N on the left · S on the right',
+    polReversed: 'S on the left · N on the right',
+    reversePolarity: 'Reverse',
+    legendB: 'magnetic flux density',
+    legendI: 'current in the coil',
+    legendF: 'electrodynamic (Lorentz) force',
+    rAngle: 'Coil angle φ',
+    rResistance: 'Winding resistance R',
+    rCurrent: 'Current I',
+    rEmf: 'Induced (back) EMF',
+    rTorque: 'Torque M',
+    rSpeed: 'Rotational speed',
+    rDirection: 'Direction of rotation',
+    dirCW: 'clockwise',
+    dirCCW: 'counter-clockwise',
+    dirNone: '—',
+    stateContact: 'Brushes touch the commutator – current flows',
+    stateDead: 'Dead point – current in the coil is momentarily cut off',
+    stateStopped: 'Motor at rest – the electrodynamic torque cannot overcome friction',
+    stateNoVoltage: 'No supply voltage',
+    torqueChart: 'Torque vs. coil angle M(φ)',
+    torqueAxis: 'M [mN·m]',
+    angleAxis: 'coil angle φ [°]',
+    deadPoint: 'dead point',
+    commutator: 'commutator',
+    brushes: 'brushes',
+    frontView: 'View from the commutator side',
+    outOfPage: '⊙ current towards us',
+    intoPage: '⊗ current away from us',
+    meanLine: 'mean',
+    dcInfoHtml: `
+      <h3>How does it work?</h3>
+      <p><b>Electrodynamic force.</b> A conductor carrying current <b class="c-i">I</b> in a magnetic field
+      <b class="c-b">B</b> experiences a force <b class="c-f">F = n·B·I·L</b>. Its direction is given by
+      <b>Fleming's left-hand rule</b>: the field enters the palm, the four fingers point along the current and the
+      outstretched thumb shows the force. The forces on the two sides of the coil point in opposite directions and form
+      a couple that turns the coil.</p>
+      <p><b>Dead point.</b> When the coil is vertical the forces act along the line through the axis – their torque is zero.
+      Exactly then the brushes reach the gaps in the <b>commutator</b> (split ring) and the current is momentarily cut off.
+      The coil passes this point thanks to its inertia; afterwards the commutator swaps the connections, so the current in the
+      coil and the forces reverse and the torque keeps driving the coil in the same direction.</p>
+      <p><b>Try it:</b> higher voltage → larger current and faster rotation; reversed magnet polarity → reversed direction
+      of rotation; more turns → larger starting torque but lower no-load speed (the induced back EMF, opposing the supply
+      voltage, grows).</p>`,
+
+    ottoTitle: 'Module B: Four-stroke combustion engine (Otto cycle)',
+    compression: 'Compression ratio ε',
+    advance: 'Ignition advance (before TDC)',
+    idle: 'Idle speed',
+    rStroke: 'Stroke',
+    rCrank: 'Crank angle',
+    rPiston: 'Piston position',
+    rPressure: 'Pressure p',
+    rVolume: 'Volume V',
+    rTemp: 'Gas temperature T',
+    rPeak: 'Peak pressure',
+    rWork: 'Net work per cycle',
+    rEff: 'Cycle efficiency (model)',
+    rEffOtto: 'Theoretical Otto efficiency',
+    rTorqueAvg: 'Mean torque',
+    rPower: 'Power',
+    s0: 'Intake', s1: 'Compression', s2: 'Power', s3: 'Exhaust',
+    TDC: 'TDC', BDC: 'BDC',
+    tdcLong: 'TDC – top dead centre', bdcLong: 'BDC – bottom dead centre',
+    open: 'OPEN', closed: 'CLOSED',
+    posDown: 'Moving down (TDC → BDC)',
+    posUp: 'Moving up (BDC → TDC)',
+    pistonDown: '{pct}% of stroke from TDC, moving down',
+    pistonUp: '{pct}% of stroke from TDC, moving up',
+    ph0: 'The light-blue fuel–air mixture flows in, drawn by the partial vacuum.',
+    ph1: 'Rapid rise of pressure and temperature (adiabatic compression); the gas turns darker.',
+    ph2: 'Spark from the spark plug, flash (explosion); the high pressure pushes the piston, producing mechanical work.',
+    ph3: 'The piston pushes the grey exhaust gases out through the open exhaust valve.',
+    strokeTable: 'Engine strokes',
+    thStroke: 'Stroke', thPiston: 'Piston position', thIntake: 'Intake valve', thExhaust: 'Exhaust valve', thPhen: 'Physical / visual phenomenon',
+    pvChart: 'p-V diagram (pressure vs. volume)',
+    pAxis: 'p [bar]', vAxis: 'V [cm³]',
+    ignition: 'ignition',
+    lblIntakeValve: 'intake valve',
+    lblExhaustValve: 'exhaust valve',
+    lblSpark: 'spark plug',
+    lblPiston: 'piston',
+    lblRod: 'connecting rod',
+    lblCrank: 'crankshaft',
+    lblIntake: 'mixture',
+    lblExhaust: 'exhaust',
+    lblSparkNow: 'SPARK!',
+    knockWarn: '⚠ Very high peak pressure – a real engine would risk knocking (detonation).',
+    lateWarn: '⚠ Ignition too late – combustion continues during the power stroke, so efficiency drops. Optimum in this model ≈ {opt}° before TDC.',
+    earlyWarn: '⚠ Ignition too early – pressure rises before TDC and pushes against the piston (negative work). Optimum in this model ≈ {opt}° before TDC.',
+    ottoInfoHtml: `
+      <h3>How does it work?</h3>
+      <p>During two revolutions of the crankshaft (720°) the piston performs four strokes. Only the <b>power stroke</b>
+      delivers energy – the other strokes are driven by the energy stored in the flywheel.</p>
+      <p>The <b>p-V diagram</b> shows the cycle: intake at a slight partial vacuum, <b>adiabatic compression</b>
+      (pV<sup>γ</sup> = const, pressure and temperature rise quickly), <b>combustion</b> – an almost <b>isochoric</b> pressure jump
+      near TDC, <b>adiabatic expansion</b> (work done on the piston), and finally a sharp pressure drop when the exhaust valve
+      opens. The area enclosed by the loop is the useful work of one cycle – internal energy of the gas turned into mechanical energy.</p>
+      <p><b>Try it:</b> how does the compression ratio affect efficiency and peak pressure? Which ignition advance gives the
+      largest net work? Why does the spark occur <i>before</i> TDC?</p>
+      <p class="muted">Simplified model: ideal gas (γ = 1.4), 500 cm³ displacement, combustion described by a Wiebe function
+      (50° of crank rotation), valves open exactly at the dead centres.</p>`,
+
+    lessonTitle: 'Suggested lesson plan (45 minutes)',
+    timerTitle: 'Lesson timer',
+    timerStart: 'Start',
+    timerPause: 'Pause',
+    timerNext: 'Next phase',
+    timerPhase: 'Phase {n} of 3: {name}',
+    timerDone: 'End of lesson',
+    phaseShort0: 'introduction',
+    phaseShort1: 'simulator work',
+    phaseShort2: 'summary',
+    goalsTitle: 'Learning objectives',
+    goalsHtml: `
+      <p>The simulator replaces expensive, hard-to-maintain physical models and covers the physics curriculum on:</p>
+      <ul>
+        <li><b>Electromagnetism:</b> the electrodynamic (Lorentz) force, the role of the commutator in a DC motor,
+        the direction of magnetic field lines and of current flow.</li>
+        <li><b>Thermodynamics:</b> gas processes (isochoric, adiabatic), conservation of energy, conversion of internal
+        energy (combustion of the mixture) into mechanical energy (piston motion).</li>
+      </ul>
+      <p class="muted">Target group: primary school grades 7–8 and secondary school students.</p>`,
+    scenarioTitle: 'Lesson outline',
+    phase1Title: 'Organisation and introduction (10 min)',
+    phase1Html: `<p>Review of key ideas: electrodynamic force, the working cycle of a heat engine. Stating the problem:
+      <i>How can reciprocating motion / invisible energy be turned into continuous rotation?</i></p>`,
+    phase2Title: 'Investigation with the simulator (25 min)',
+    phase2Html: `<p>Individual or pair work with a question sheet. Students slow down the electric motor and examine
+      how the vectors behave when the coil is vertical. Then they move on to the combustion engine and analyse the
+      p-V diagram in relation to the piston position.</p>`,
+    phase3Title: 'Summary (10 min)',
+    phase3Html: `<p>Drawing conclusions, assessing students' work, noting the key role of the commutator and of the power stroke
+      as the only stage that delivers energy.</p>`,
+    gotoDC: 'Open DC motor',
+    gotoOtto: 'Open Otto engine',
+    worksheetTitle: 'Student worksheet',
+    worksheetHtml: `<ol class="worksheet">
+      <li>Move the <i>slow motion</i> slider all the way to the left. How do the directions of vectors <b>I</b> and <b>F</b> change as the coil passes the vertical position?</li>
+      <li>Stop the simulation at the dead point (pause and step by 5°). What is the current in the coil? Why does the coil not stop anyway?</li>
+      <li>Reverse the magnet polarity. What happened to the direction of rotation? Check your answer with the left-hand rule.</li>
+      <li>Decrease the supply voltage. At what voltage does the motor stop turning? How would you explain this?</li>
+      <li>In the combustion engine, find in which strokes the valves are open. Which is the only stroke that delivers energy?</li>
+      <li>Step through the compression stroke. How do the pressure, volume and temperature of the gas change? What is this process called?</li>
+      <li>Change the compression ratio from 6 to 12. How did the area of the p-V loop and the efficiency change?</li>
+      <li>Find the ignition advance that gives the largest net work per cycle. Why is too early ignition unfavourable?</li>
+    </ol>`,
+    printSheet: 'Print worksheet'
+};
+
+</script>
+  <script>
+/* js/core/i18n.js */
+'use strict';
+/**
+ * Obsługa języków. Słowniki: js/i18n/<kod>.js  →  CSPS.translations[<kod>].
+ * Elementy HTML tłumaczone atrybutami: data-i18n, data-i18n-html, data-i18n-title, data-i18n-aria.
+ * Moduły mogą reagować na zmianę języka przez CSPS.i18n.onChange(fn).
+ */
+(() => {
+  const { $$, store } = CSPS.util;
+  const DICT = CSPS.translations;
+  const DEFAULT_LANG = 'pl';
+  const LOCALES = { pl: 'pl-PL', en: 'en-GB' };
+  const listeners = [];
+
+  let lang = store.get('csps-lang', DEFAULT_LANG);
+  if (!DICT[lang]) lang = DEFAULT_LANG;
+
+  function t(key, vars) {
+    let s = DICT[lang][key];
+    if (s === undefined) s = DICT[DEFAULT_LANG][key];
+    if (s === undefined) return key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? vars[k] : ''));
+    return s;
+  }
+  function fmt(x, d = 1) {
+    if (!isFinite(x)) return '—';
+    return x.toLocaleString(LOCALES[lang] || lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  function apply() {
+    document.documentElement.lang = lang;
+    document.title = t('docTitle');
+    $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+    $$('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+    $$('[data-i18n-title]').forEach(el => { const s = t(el.dataset.i18nTitle); el.title = s; el.setAttribute('aria-label', s); });
+    $$('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+    $$('[data-lang]').forEach(b => { const on = b.dataset.lang === lang; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+    listeners.forEach(fn => fn(lang));
+  }
+  function setLang(code) {
+    if (!DICT[code]) return;
+    lang = code; store.set('csps-lang', lang); apply();
+  }
+  $$('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
+
+  CSPS.i18n = { t, fmt, apply, setLang, getLang: () => lang, onChange: fn => listeners.push(fn) };
+})();
+
+</script>
+  <script>
+/* js/core/theme.js */
+'use strict';
+/**
+ * Motyw jasny/ciemny. Kolory rysunków na canvasie są czytane ze zmiennych CSS (css/base.css),
+ * więc zmiana koloru wymaga edycji tylko w CSS.
+ */
+(() => {
+  const { $$, store } = CSPS.util;
+  const palette = {};
+  function readPalette() {
+    const cs = getComputedStyle(document.documentElement);
+    const g = n => cs.getPropertyValue('--' + n).trim();
+    Object.assign(palette, {
+      dark: document.documentElement.dataset.theme === 'dark',
+      bg: g('canvas'), panel: g('panel'), text: g('text'), muted: g('muted'), grid: g('grid'), border: g('border'),
+      metal: g('metal'), metalDark: g('metal-dark'), metalLight: g('metal-light'), metalEdge: g('metal-edge'),
+      copper: g('copper'), B: g('vec-b'), I: g('vec-i'), F: g('vec-f'), accent: g('accent'),
+      magN: g('mag-n'), magS: g('mag-s'), st: [g('st0'), g('st1'), g('st2'), g('st3')]
+    });
+  }
+  function setTheme(th) {
+    document.documentElement.dataset.theme = th;
+    store.set('csps-theme', th);
+    $$('[data-theme-btn]').forEach(b => { const on = b.dataset.themeBtn === th; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
+    readPalette();
+  }
+  $$('[data-theme-btn]').forEach(b => b.addEventListener('click', () => setTheme(b.dataset.themeBtn)));
+  setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+  CSPS.theme = { palette, setTheme, readPalette };
+})();
+
+</script>
+  <script>
+/* js/core/draw.js */
+'use strict';
+/** Pomocnicze funkcje rysowania na canvasie i osi wykresów. */
+(() => {
+  const { $, $$, TAU, DEG, clamp, lerp, mixRGB, rgba, mod, setR } = CSPS.util;
+  const { t, fmt } = CSPS.i18n;
+  const P = CSPS.theme.palette;   // obiekt aktualizowany przy zmianie motywu
+
+  function prep(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx, w, h };
+  }
+
+  function arrow(ctx, x1, y1, x2, y2, color, lw = 3, head = 11) {
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    if (len < 1) return;
+    const a = Math.atan2(y2 - y1, x2 - x1);
+    head = Math.min(head, len * 0.7);
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.lineTo(x2 - Math.cos(a) * head * 0.7, y2 - Math.sin(a) * head * 0.7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - head * Math.cos(a - 0.45), y2 - head * Math.sin(a - 0.45));
+    ctx.lineTo(x2 - head * Math.cos(a + 0.45), y2 - head * Math.sin(a + 0.45));
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function text(ctx, s, x, y, o = {}) {
+    ctx.save();
+    ctx.font = `${o.weight || 600} ${o.size || 13}px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.textAlign = o.align || 'center';
+    ctx.textBaseline = o.base || 'middle';
+    if (o.bg) {
+      const m = ctx.measureText(s), pw = m.width + 8, ph = (o.size || 13) + 6;
+      let bx = x - (ctx.textAlign === 'center' ? pw / 2 : ctx.textAlign === 'right' ? pw - 4 : 4);
+      ctx.fillStyle = o.bg; ctx.globalAlpha = 0.85;
+      roundRect(ctx, bx, y - ph / 2, pw, ph, 5); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = o.color || P.text;
+    ctx.fillText(s, x, y);
+    ctx.restore();
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  }
+
+  function poly(ctx, pts, close = true) {
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    if (close) ctx.closePath();
+  }
+
+  /* Wspólne rysowanie osi wykresu */
+  function chartFrame(ctx, w, h, o) {
+    const m = { l: 54, r: 14, t: 14, b: 40 };
+    const pw = w - m.l - m.r, ph = h - m.t - m.b;
+    const X = x => m.l + (x - o.x0) / (o.x1 - o.x0) * pw;
+    const Y = y => m.t + ph - (y - o.y0) / (o.y1 - o.y0) * ph;
+    ctx.save();
+    ctx.strokeStyle = P.grid; ctx.lineWidth = 1;
+    ctx.font = `500 11px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.fillStyle = P.muted;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const xv of o.xt) {
+      ctx.beginPath(); ctx.moveTo(X(xv), m.t); ctx.lineTo(X(xv), m.t + ph); ctx.stroke();
+      ctx.fillText(o.xf ? o.xf(xv) : fmt(xv, 0), X(xv), m.t + ph + 5);
+    }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const yv of o.yt) {
+      ctx.beginPath(); ctx.moveTo(m.l, Y(yv)); ctx.lineTo(m.l + pw, Y(yv)); ctx.stroke();
+      ctx.fillText(o.yf ? o.yf(yv) : fmt(yv, 0), m.l - 6, Y(yv));
+    }
+    ctx.strokeStyle = P.muted; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(m.l, m.t); ctx.lineTo(m.l, m.t + ph); ctx.lineTo(m.l + pw, m.t + ph); ctx.stroke();
+    ctx.fillStyle = P.text; ctx.font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(o.xl, m.l + pw / 2, h - 3);
+    ctx.save(); ctx.translate(13, m.t + ph / 2); ctx.rotate(-Math.PI / 2);
+    ctx.textBaseline = 'middle'; ctx.fillText(o.yl, 0, 0); ctx.restore();
+    ctx.restore();
+    return { X, Y, m, pw, ph };
+  }
+
+  function niceStep(span, n) {
+    const raw = (span || 1) / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    return [1, 2, 2.5, 5, 10].map(k => k * mag).find(s => s >= raw) || 10 * mag;
+  }
+  const niceMax = (v, n = 4) => { const st = niceStep(v, n); return Math.ceil(v / st - 1e-9) * st; };
+  function niceTicks(lo, hi, n = 5) {
+    const step = niceStep(hi - lo, n);
+    const out = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(10));
+    return out;
+  }
+
+
+  CSPS.draw = { prep, arrow, text, roundRect, poly, chartFrame, niceStep, niceMax, niceTicks };
+})();
+
+</script>
+  <script>
+/* js/core/timebar.js */
+'use strict';
+/** Pasek kontroli czasu (play/pauza, krok, slow motion) – wspólny dla modułów symulacji. */
+(() => {
+  const { $, $$, TAU, DEG, clamp, lerp, mixRGB, rgba, mod, setR } = CSPS.util;
+  const { t, fmt } = CSPS.i18n;
+
+  const ICON = {
+    play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>',
+    pause: '<svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/></svg>',
+    back: '<svg viewBox="0 0 24 24"><path d="M6 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 5.5v13L9 12z" fill="currentColor"/></svg>',
+    fwd: '<svg viewBox="0 0 24 24"><path d="M18 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 5.5v13L15 12z" fill="currentColor"/></svg>'
+  };
+  const timebars = [];
+
+  /**
+   * Suwak slow motion: pozycja 100 = czas rzeczywisty (1:1),
+   * pozycja 0 = skrajne zwolnienie (1 pełny obrót na 10 sekund).
+   * Skala logarytmiczna pomiędzy tymi końcami.
+   */
+  function timeScale(sim, omegaRef) {
+    const tsMin = Math.min(1, (TAU / 10) / Math.max(Math.abs(omegaRef), 1e-9));
+    return Math.pow(tsMin, 1 - sim.speedPos / 100);
+  }
+
+  function buildTimebar(el, sim) {
+    const id = el.id;
+    el.innerHTML = `
+      <div class="tb-group">
+        <button class="btn icon" data-act="back">${ICON.back}</button>
+        <button class="btn icon primary" data-act="play"></button>
+        <button class="btn icon" data-act="fwd">${ICON.fwd}</button>
+        <label class="tb-step"><span data-k="stepSize"></span>
+          <select data-act="step">
+            <option value="1">1°</option><option value="5" selected>5°</option>
+            <option value="15">15°</option><option value="45">45°</option>
+          </select>
+        </label>
+      </div>
+      <div class="tb-speed">
+        <label class="tb-label" for="${id}-speed" data-k="slowMotion"></label>
+        <input type="range" id="${id}-speed" min="0" max="100" step="1" value="${sim.speedPos}">
+        <div class="tb-ends"><span data-k="slowest"></span><span data-k="realTime"></span></div>
+        <output class="tb-readout"></output>
+      </div>
+      <button class="btn" data-act="reset" data-k="reset"></button>`;
+    const playBtn = $('[data-act="play"]', el);
+    const out = $('.tb-readout', el);
+    const tb = {
+      sim,
+      refreshLabels() {
+        $$('[data-k]', el).forEach(n => { n.textContent = t(n.dataset.k); });
+        $('[data-act="back"]', el).title = t('stepBack');
+        $('[data-act="fwd"]', el).title = t('stepFwd');
+        $('[data-act="back"]', el).setAttribute('aria-label', t('stepBack'));
+        $('[data-act="fwd"]', el).setAttribute('aria-label', t('stepFwd'));
+        this.refreshPlay();
+      },
+      refreshPlay() {
+        playBtn.innerHTML = sim.playing ? ICON.pause : ICON.play;
+        playBtn.title = sim.playing ? t('pause') : t('play');
+        playBtn.setAttribute('aria-label', playBtn.title);
+      },
+      setReadout(s) { if (out.textContent !== s) out.textContent = s; }
+    };
+    playBtn.addEventListener('click', () => { sim.playing = !sim.playing; tb.refreshPlay(); });
+    $('[data-act="back"]', el).addEventListener('click', () => { sim.playing = false; tb.refreshPlay(); sim.step(-1); });
+    $('[data-act="fwd"]', el).addEventListener('click', () => { sim.playing = false; tb.refreshPlay(); sim.step(1); });
+    $('[data-act="step"]', el).addEventListener('change', e => { sim.stepDeg = +e.target.value; });
+    $('input[type=range]', el).addEventListener('input', e => { sim.speedPos = +e.target.value; });
+    $('[data-act="reset"]', el).addEventListener('click', () => {
+      sim.reset();
+      $('input[type=range]', el).value = sim.speedPos;
+      $('[data-act="step"]', el).value = sim.stepDeg;
+      tb.refreshPlay();
+    });
+    sim.timebar = tb;
+    timebars.push(tb);
+    return tb;
+  }
+
+  function speedText(ts, omegaVis, omegaReal) {
+    if (Math.abs(omegaReal) < 1e-3) return t('speedStopped');
+    const period = TAU / Math.max(Math.abs(omegaVis), 1e-9);
+    const pd = period >= 1 ? 1 : period >= 0.1 ? 2 : 3;
+    if (ts > 0.995) {
+      let s = t('speedReal', { period: fmt(period, pd) });
+      if (Math.abs(omegaReal) > 2 * TAU * 8) s += ' ' + t('strobe');
+      return s;
+    }
+    const ratio = 1 / ts;
+    return t('speedSlow', { ratio: fmt(ratio, ratio < 10 ? 1 : 0), period: fmt(period, pd) });
+  }
+
+  CSPS.i18n.onChange(() => timebars.forEach(tb => tb.refreshLabels()));
+  CSPS.time = { timeScale, buildTimebar, speedText, ICON };
+})();
+
+</script>
+  <script>
+/* js/modules/dc-motor.js */
+'use strict';
+/**
+ * Moduł A – silnik elektryczny prądu stałego (DC).
+ * Model: ramka w jednorodnym polu B, komutator z przerwami, SEM indukcji wstecznej, tarcie.
+ * Rysunek: rzut ukośny 3D (x w prawo, y w górę, z do obserwatora) + widok od strony komutatora + wykres M(φ).
+ */
+(() => {
+  const { $, $$, TAU, DEG, clamp, lerp, mixRGB, rgba, mod, setR } = CSPS.util;
+  const { t, fmt } = CSPS.i18n;
+  const P = CSPS.theme.palette;   // obiekt aktualizowany przy zmianie motywu
+  const { prep, arrow, text, roundRect, poly, chartFrame, niceTicks, niceMax } = CSPS.draw;
+  const { timeScale, buildTimebar, speedText } = CSPS.time;
+
+  const DC = {
+    U: 6, N: 20, pol: 1,
+    phi: 25 * DEG, omega: 0,
+    playing: true, speedPos: 20, stepDeg: 5,
+    // Stałe fizyczne modelu
+    k1: 0.0008,          // 2·r·L·B dla jednego zwoju [N·m/A] (r = 2 cm, L = 4 cm, B = 0,5 T)
+    b: 2e-5,             // tarcie lepkie [N·m·s/rad]
+    tauC: 0.004,         // tarcie statyczne / kulombowskie [N·m]
+    gap: 10 * DEG,       // połowa szerokości przerwy w komutatorze
+    flow: 0,             // faza animacji przepływu prądu
+    R() { return 0.5 + 0.05 * this.N; },
+    kN() { return this.k1 * this.N; },
+    // Zwrot obrotów dla dodatniego prądu wynikający z F = I·L × B (−1 = zgodnie z ruchem wskazówek zegara)
+    dirSign() { return -this.pol; },
+    conducting(phi) { return Math.abs(Math.cos(phi)) > Math.sin(this.gap); },
+    commSign(phi) { return this.conducting(phi) ? (Math.cos(phi) > 0 ? 1 : -1) : 0; },
+    emf(phi, omega) {
+      if (!this.conducting(phi)) return 0;
+      return this.dirSign() * this.kN() * omega * Math.abs(Math.cos(phi));
+    },
+    current(phi, omega) {
+      if (!this.conducting(phi)) return 0;
+      return (this.U - this.emf(phi, omega)) / this.R();
+    },
+    // Moment napędowy (dodatni = w kierunku naturalnego obrotu silnika)
+    driveTorque(phi, omega) { return this.kN() * this.current(phi, omega) * Math.abs(Math.cos(phi)); },
+    A1: 0, A2: 0,
+    initAverages() {
+      const n = 7200; let a1 = 0, a2 = 0;
+      for (let i = 0; i < n; i++) {
+        const p = i / n * TAU;
+        if (this.conducting(p)) { const c = Math.abs(Math.cos(p)); a1 += c; a2 += c * c; }
+      }
+      this.A1 = a1 / n; this.A2 = a2 / n;
+    },
+    // Ustalona prędkość kątowa (bilans średniego momentu elektrodynamicznego i tarcia)
+    omegaSS() {
+      const kN = this.kN(), R = this.R();
+      const drive = kN * this.U * this.A1 / R;
+      if (drive <= this.tauC) return 0;
+      return this.dirSign() * (drive - this.tauC) / (this.b + kN * kN * this.A2 / R);
+    },
+    step(dir) {
+      const s = Math.sign(this.omega) || this.dirSign();
+      this.phi = mod(this.phi + dir * s * this.stepDeg * DEG, TAU);
+    },
+    reset() {
+      this.phi = 25 * DEG; this.omega = this.omegaSS(); this.playing = true; this.speedPos = 20; this.stepDeg = 5;
+    },
+    update(dtWall) {
+      const target = this.omegaSS();
+      // Rozpędzanie / hamowanie wirnika (wygładzone w czasie rzeczywistym ekranu)
+      this.omega += (target - this.omega) * (1 - Math.exp(-dtWall / 0.6));
+      if (Math.abs(this.omega) < 1e-3 && target === 0) this.omega = 0;
+      this.ts = timeScale(this, Math.max(Math.abs(target), Math.abs(this.omega)));
+      if (this.playing) {
+        this.phi = mod(this.phi + this.omega * this.ts * dtWall, TAU);
+        this.flow += this.current(this.phi, this.omega) * dtWall * 6;
+      }
+    }
+  };
+  DC.initAverages();
+  DC.omega = DC.omegaSS();
+
+  const dcCanvas = $('#dcCanvas'), dcChart = $('#dcChart');
+  function updateDCInputs() {
+    $('#dcUOut').textContent = fmt(DC.U, 1) + ' V';
+    $('#dcNOut').textContent = DC.N;
+    $('#dcPolText').textContent = DC.pol > 0 ? t('polNormal') : t('polReversed');
+  }
+  $('#dcU').addEventListener('input', e => { DC.U = +e.target.value; updateDCInputs(); });
+  $('#dcN').addEventListener('input', e => { DC.N = +e.target.value; updateDCInputs(); });
+  $('#dcPol').addEventListener('click', () => { DC.pol *= -1; updateDCInputs(); });
+
+  function drawDC() {
+    const { ctx, w, h } = prep(dcCanvas);
+    ctx.fillStyle = P.bg; ctx.fillRect(0, 0, w, h);
+
+    const S = Math.min(w / 9.2, h / 5.2);
+    const cx = w * 0.37, cy = h * 0.42;
+    // Rzut ukośny; oś z skierowana do obserwatora (układ prawoskrętny: x w prawo, y w górę, z do nas)
+    const ox = Math.cos(35 * DEG) * 0.42, oy = Math.sin(35 * DEG) * 0.42;
+    const P3 = (x, y, z) => [cx + S * (x - z * ox), cy - S * (y - z * oy)];
+
+    const phi = DC.phi, c = Math.cos(phi), s = Math.sin(phi);
+    const I = DC.current(phi, DC.omega);
+    const sc = DC.commSign(phi);
+    const Bx = DC.pol;
+    const L2 = 1.35, zc = 2.35, rc = 0.32;
+
+    // --- Magnesy (prostopadłościany) ---
+    function box(x0, x1, y0, y1, z0, z1, col, lbl) {
+      const front = [P3(x0, y0, z1), P3(x1, y0, z1), P3(x1, y1, z1), P3(x0, y1, z1)];
+      const top = [P3(x0, y1, z1), P3(x1, y1, z1), P3(x1, y1, z0), P3(x0, y1, z0)];
+      const side = [P3(x1, y0, z1), P3(x1, y0, z0), P3(x1, y1, z0), P3(x1, y1, z1)];
+      ctx.save();
+      ctx.globalAlpha = 0.92;
+      ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 1;
+      ctx.fillStyle = col; poly(ctx, side); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col; poly(ctx, top); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col; poly(ctx, front); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      const fc = P3((x0 + x1) / 2, (y0 + y1) / 2, z1);
+      text(ctx, lbl, fc[0], fc[1], { size: Math.round(S * 0.42), weight: 800, color: '#fff' });
+    }
+    const leftLbl = DC.pol > 0 ? 'N' : 'S', rightLbl = DC.pol > 0 ? 'S' : 'N';
+    // Prawy magnes rysujemy najpierw (dalej od widza na rzucie)
+    box(1.65, 2.55, -1.35, 1.35, -1.6, 1.6, rightLbl === 'N' ? P.magN : P.magS, rightLbl);
+
+    // --- Linie pola B (tylne) ---
+    function fieldLines(zList, alpha) {
+      ctx.save(); ctx.globalAlpha = alpha; ctx.strokeStyle = P.B; ctx.lineWidth = 1.4; ctx.setLineDash([6, 5]);
+      for (const z of zList) for (const y of [-1.05, -0.52, 0, 0.52, 1.05]) {
+        const a = P3(-1.65, y, z), b = P3(1.65, y, z);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      for (const z of zList) for (const y of [-1.05, 0, 1.05]) {
+        const m = P3(0.9 * Bx, y, z), m0 = P3(0.6 * Bx, y, z);
+        arrow(ctx, m0[0], m0[1], m[0], m[1], P.B, 1.4, 7);
+      }
+      ctx.restore();
+    }
+    fieldLines([-1.2, 0], 0.45);
+
+    // --- Wał ---
+    ctx.save(); ctx.lineCap = 'round';
+    let a = P3(0, 0, -L2 - 0.5), b = P3(0, 0, zc + 0.35);
+    ctx.strokeStyle = P.metalDark; ctx.lineWidth = Math.max(4, S * 0.09);
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    ctx.restore();
+
+    // --- Ramka (uzwojenie) ---
+    const c1 = [c, s], c2 = [-c, -s];
+    const lw = 2 + DC.N / 7;
+    const pA = [rc * Math.cos(phi), rc * Math.sin(phi)], pB = [-pA[0], -pA[1]];
+    // Ścieżka przewodu: półpierścień A → bok 1 (od przodu do tyłu) → tył → bok 2 → półpierścień B
+    const path = [
+      P3(pA[0], pA[1], zc - 0.15), P3(pA[0] * 1.6, pA[1] * 1.6, L2 + 0.35), P3(c1[0], c1[1], L2),
+      P3(c1[0], c1[1], -L2), P3(c2[0], c2[1], -L2), P3(c2[0], c2[1], L2),
+      P3(pB[0] * 1.6, pB[1] * 1.6, L2 + 0.35), P3(pB[0], pB[1], zc - 0.15)
+    ];
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = lw + 2; poly(ctx, path, false); ctx.stroke();
+    ctx.strokeStyle = P.copper; ctx.lineWidth = lw; poly(ctx, path, false); ctx.stroke();
+    // Animowany przepływ prądu (kierunek umowny)
+    if (sc !== 0 && Math.abs(I) > 0.01) {
+      ctx.setLineDash([4, 14]);
+      ctx.lineDashOffset = -DC.flow * 10 * sc;
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = Math.max(2, lw * 0.45);
+      poly(ctx, path, false); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    // Kierunek prądu w boku 1 wzdłuż z: od przodu (z>0) do tyłu → −z, jeśli półpierścień A dotyka szczotki „+”
+    const dz1 = -sc * Math.sign(I || 0);
+    const Fy1 = dz1 * Bx; // F = I·L × B → składowa y
+    const Imag = Math.abs(I);
+    const Fscale = clamp(Imag / 6, 0, 1);
+
+    // Wektory I (czerwone) na bokach ramki
+    if (sc !== 0 && Imag > 0.01) {
+      for (const [cc, sgn] of [[c1, 1], [c2, -1]]) {
+        const d = dz1 * sgn;
+        const p0 = P3(cc[0], cc[1], -0.55 * d), p1 = P3(cc[0], cc[1], 0.55 * d);
+        arrow(ctx, p0[0], p0[1], p1[0], p1[1], P.I, 4, 13);
+        const lp = P3(cc[0], cc[1], 0.75 * d);
+        text(ctx, 'I', lp[0] + 10, lp[1] + 4, { color: P.I, size: 15, weight: 800 });
+      }
+    }
+    // Wektory F (niebieskie) w środkach boków
+    if (sc !== 0 && Imag > 0.01) {
+      for (const [cc, sgn] of [[c1, 1], [c2, -1]]) {
+        const fy = Fy1 * sgn;
+        const len = 0.45 + 0.75 * Fscale;
+        const p0 = P3(cc[0], cc[1], 0), p1 = P3(cc[0], cc[1] + fy * len, 0);
+        arrow(ctx, p0[0], p0[1], p1[0], p1[1], P.F, 4.5, 14);
+        text(ctx, 'F', p1[0] + 14, p1[1], { color: P.F, size: 15, weight: 800 });
+      }
+    }
+
+    // --- Lewy magnes (bliżej widza na rzucie) i przednie linie pola ---
+    box(-2.55, -1.65, -1.35, 1.35, -1.6, 1.6, leftLbl === 'N' ? P.magN : P.magS, leftLbl);
+    fieldLines([1.2], 0.35);
+    // Główny wektor B
+    {
+      const p0 = P3(-0.95 * Bx, 1.62, 1.2), p1 = P3(0.95 * Bx, 1.62, 1.2);
+      arrow(ctx, p0[0], p0[1], p1[0], p1[1], P.B, 4.5, 15);
+      text(ctx, 'B', (p0[0] + p1[0]) / 2, p0[1] - 13, { color: P.B, size: 16, weight: 800 });
+    }
+
+    // --- Komutator (pierścień rozcięty) ---
+    const cc0 = P3(0, 0, zc);
+    const R0 = rc * S;
+    ctx.save(); ctx.lineCap = 'butt';
+    for (const [center, isA] of [[phi, true], [phi + Math.PI, false]]) {
+      const pts = [];
+      for (let k = 0; k <= 30; k++) {
+        const ang = center - Math.PI / 2 + DC.gap + (Math.PI - 2 * DC.gap) * k / 30;
+        pts.push([cc0[0] + R0 * Math.cos(ang), cc0[1] - R0 * Math.sin(ang)]);
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = S * 0.16; poly(ctx, pts, false); ctx.stroke();
+      ctx.strokeStyle = P.copper; ctx.lineWidth = S * 0.12; poly(ctx, pts, false); ctx.stroke();
+      // Wyróżnienie półpierścienia połączonego ze szczotką „+”
+      const touchingPlus = (isA && sc > 0) || (!isA && sc < 0);
+      if (touchingPlus) { ctx.strokeStyle = 'rgba(214,47,47,.35)'; ctx.lineWidth = S * 0.12; poly(ctx, pts, false); ctx.stroke(); }
+    }
+    ctx.restore();
+
+    // --- Szczotki i obwód zasilania ---
+    const dead = sc === 0;
+    const bw = S * 0.24, bh = S * 0.18;
+    const batY = -1.55;
+    const brushR = [cc0[0] + R0 + S * 0.06, cc0[1]], brushL = [cc0[0] - R0 - S * 0.06 - bw, cc0[1]];
+    const wireX = 0.95;
+    ctx.save();
+    ctx.lineWidth = 2; ctx.strokeStyle = P.text; ctx.lineJoin = 'round';
+    const wr = [brushR[0] + bw, brushR[1]], wl = [brushL[0], brushL[1]];
+    const pR1 = [cc0[0] + wireX * S, cc0[1]], pR2 = [cc0[0] + wireX * S, cc0[1] - batY * S];
+    const pL1 = [cc0[0] - wireX * S, cc0[1]], pL2 = [cc0[0] - wireX * S, cc0[1] - batY * S];
+    const batPlus = [cc0[0] + 0.08 * S, pR2[1]], batMinus = [cc0[0] - 0.08 * S, pL2[1]];
+    poly(ctx, [wr, pR1, pR2, batPlus], false); ctx.stroke();
+    poly(ctx, [wl, pL1, pL2, batMinus], false); ctx.stroke();
+    if (!dead && DC.U > 0) {
+      ctx.setLineDash([4, 12]); ctx.lineDashOffset = -DC.flow * 10;
+      ctx.strokeStyle = P.I; ctx.lineWidth = 2.5;
+      poly(ctx, [batPlus, pR2, pR1, wr], false); ctx.stroke();
+      poly(ctx, [wl, pL1, pL2, batMinus], false); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // Ogniwo
+    ctx.strokeStyle = P.text; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(batPlus[0], batPlus[1] - 0.26 * S); ctx.lineTo(batPlus[0], batPlus[1] + 0.26 * S); ctx.stroke();
+    ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(batMinus[0], batMinus[1] - 0.13 * S); ctx.lineTo(batMinus[0], batMinus[1] + 0.13 * S); ctx.stroke();
+    ctx.restore();
+    text(ctx, '+', batPlus[0] + 12, batPlus[1] - 0.3 * S, { color: P.I, size: 15, weight: 800 });
+    text(ctx, '−', batMinus[0] - 12, batMinus[1] - 0.3 * S, { size: 15, weight: 800 });
+    text(ctx, `U = ${fmt(DC.U, 1)} V`, cc0[0], batPlus[1] + 0.48 * S, { size: 13 });
+
+    // Szczotki grafitowe
+    for (const [bx, sign] of [[brushR[0], '+'], [brushL[0], '−']]) {
+      ctx.save();
+      ctx.fillStyle = P.dark ? '#2a2e33' : '#3b4047';
+      roundRect(ctx, bx, cc0[1] - bh / 2, bw, bh, 3); ctx.fill();
+      ctx.lineWidth = dead ? 3 : 1; ctx.strokeStyle = dead ? '#f0a020' : 'rgba(255,255,255,.25)'; ctx.stroke();
+      ctx.restore();
+      text(ctx, sign, bx + bw / 2, cc0[1] - bh / 2 - 9, { size: 13, weight: 800, color: sign === '+' ? P.I : P.text });
+    }
+    text(ctx, t('commutator'), cc0[0], cc0[1] + R0 + 16, { size: 12, color: P.muted, bg: P.bg });
+    text(ctx, t('brushes'), brushL[0] - 6, cc0[1] + 18, { size: 12, color: P.muted, align: 'right', bg: P.bg });
+
+    // Strzałka kierunku obrotów (z tyłu ramki)
+    if (Math.abs(DC.omega) > 0.5) {
+      const dir = Math.sign(DC.omega);
+      const cen = P3(0, 0, -L2 - 0.5), rr = 0.42 * S;
+      ctx.save(); ctx.strokeStyle = P.muted; ctx.lineWidth = 2;
+      const a0 = 200 * DEG, a1 = 340 * DEG;
+      ctx.beginPath();
+      for (let k = 0; k <= 20; k++) {
+        const ang = lerp(a0, a1, k / 20);
+        const x = cen[0] + rr * Math.cos(ang), y = cen[1] - rr * Math.sin(ang);
+        k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke(); ctx.restore();
+      const endA = dir > 0 ? a1 : a0, prevA = dir > 0 ? a1 - 0.25 : a0 + 0.25;
+      arrow(ctx, cen[0] + rr * Math.cos(prevA), cen[1] - rr * Math.sin(prevA),
+        cen[0] + rr * Math.cos(endA), cen[1] - rr * Math.sin(endA), P.muted, 2, 9);
+    }
+
+    // Linia martwego punktu
+    if (dead) {
+      const p0 = P3(0, -1.3, -L2), p1 = P3(0, 1.3, -L2);
+      ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#f0a020'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); ctx.restore();
+      text(ctx, t('deadPoint'), p1[0], p1[1] - 12, { color: '#d98a00', size: 13, weight: 700, bg: P.bg });
+    }
+
+    // --- Wstawka: widok od strony komutatora (przekrój) ---
+    drawDCInset(ctx, w, h, S, phi, sc, I, dz1, Fy1, Fscale);
+  }
+
+  function drawDCInset(ctx, w, h, S, phi, sc, I, dz1, Fy1, Fscale) {
+    const size = Math.min(S * 2.4, w * 0.26);
+    const narrow = w < 560;
+    const x0 = w - size - 10, y0 = narrow ? h - size - 44 : 10;
+    const fsT = Math.min(11, (size - 10) / (0.56 * t('frontView').length)), fsL = clamp(size / 19, 7, 10);
+    ctx.save();
+    roundRect(ctx, x0, y0, size, size + 38, 10);
+    ctx.fillStyle = P.panel; ctx.fill(); ctx.strokeStyle = P.border; ctx.lineWidth = 1; ctx.stroke();
+    ctx.restore();
+    text(ctx, t('frontView'), x0 + size / 2, y0 + 13, { size: fsT, color: P.muted });
+    const cx = x0 + size / 2, cy = y0 + 22 + size / 2, R = size * 0.32;
+    // Linie pola
+    ctx.save(); ctx.globalAlpha = 0.5;
+    for (const k of [-2, -1, 0, 1, 2]) {
+      const y = cy + k * R * 0.5;
+      arrow(ctx, cx - (size / 2 - 8) * DC.pol, y, cx + (size / 2 - 8) * DC.pol, y, P.B, 1.2, 6);
+    }
+    ctx.restore();
+    // Ślad ramki
+    const ex = Math.cos(phi) * R, ey = -Math.sin(phi) * R;
+    ctx.save(); ctx.strokeStyle = P.copper; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(cx - ex, cy - ey); ctx.lineTo(cx + ex, cy + ey); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = P.metalDark; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, TAU); ctx.fill();
+    // Przewodniki
+    const r = Math.max(7, size * 0.06);
+    for (const [px, py, sgn] of [[cx + ex, cy + ey, 1], [cx - ex, cy - ey, -1]]) {
+      ctx.save();
+      ctx.fillStyle = P.panel; ctx.strokeStyle = P.copper; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill(); ctx.stroke();
+      const d = dz1 * sgn;
+      ctx.strokeStyle = ctx.fillStyle = P.I; ctx.lineWidth = 2;
+      if (sc !== 0 && Math.abs(I) > 0.01) {
+        if (d > 0) { ctx.beginPath(); ctx.arc(px, py, r * 0.3, 0, TAU); ctx.fill(); }
+        else {
+          const q = r * 0.55;
+          ctx.beginPath(); ctx.moveTo(px - q, py - q); ctx.lineTo(px + q, py + q);
+          ctx.moveTo(px + q, py - q); ctx.lineTo(px - q, py + q); ctx.stroke();
+        }
+        const fy = Fy1 * sgn;
+        arrow(ctx, px, py - fy * (r + 2), px, py - fy * (r + 6 + size * 0.16 * (0.4 + 0.6 * Fscale)), P.F, 3, 9);
+      }
+      ctx.restore();
+    }
+    text(ctx, t('outOfPage'), cx, y0 + size + 16, { size: fsL, color: P.muted, weight: 500 });
+    text(ctx, t('intoPage'), cx, y0 + size + 28, { size: fsL, color: P.muted, weight: 500 });
+  }
+
+  function drawDCChart() {
+    const { ctx, w, h } = prep(dcChart);
+    ctx.fillStyle = P.bg; ctx.fillRect(0, 0, w, h);
+    const om = DC.omega;
+    const pts = [];
+    let maxT = 0;
+    for (let i = 0; i <= 720; i++) {
+      const ph = i / 2 * DEG;
+      const tq = DC.driveTorque(ph, om) * 1000;
+      pts.push([i / 2, tq]); maxT = Math.max(maxT, Math.abs(tq));
+    }
+    const stall = DC.kN() * DC.U / DC.R() * 1000;
+    const yMax = niceMax(Math.max(maxT, stall * 0.25, 1) * 1.1, 4);
+    const yMin = Math.min(0, ...pts.map(p => p[1])) < -0.01 ? -yMax * 0.3 : 0;
+    const f = chartFrame(ctx, w, h, {
+      x0: 0, x1: 360, y0: yMin, y1: yMax, xt: [0, 45, 90, 135, 180, 225, 270, 315, 360],
+      yt: niceTicks(yMin, yMax, 4), xl: t('angleAxis'), yl: t('torqueAxis'),
+      yf: v => fmt(v, yMax < 5 ? 1 : 0)
+    });
+    // Strefy martwych punktów
+    ctx.save(); ctx.fillStyle = 'rgba(240,160,32,.15)';
+    for (const c of [90, 270]) {
+      const g = DC.gap / DEG;
+      ctx.fillRect(f.X(c - g), f.m.t, f.X(c + g) - f.X(c - g), f.ph);
+    }
+    ctx.restore();
+    for (const c of [90, 270]) text(ctx, t('deadPoint'), f.X(c), f.m.t + 10, { size: 10, color: '#d98a00', bg: P.bg });
+    // Średni moment
+    const mean = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = P.muted; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(f.X(0), f.Y(mean)); ctx.lineTo(f.X(360), f.Y(mean)); ctx.stroke(); ctx.restore();
+    text(ctx, `${t('meanLine')}: ${fmt(mean, 1)}`, f.X(360) - 4, f.Y(mean) - 9, { size: 10, align: 'right', color: P.muted, bg: P.bg });
+    // Krzywa
+    ctx.save(); ctx.strokeStyle = P.F; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    pts.forEach((p, i) => { const x = f.X(p[0]), y = f.Y(p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke(); ctx.restore();
+    // Punkt bieżący
+    const cur = mod(DC.phi / DEG, 360), tq = DC.driveTorque(DC.phi, om) * 1000;
+    ctx.save(); ctx.fillStyle = P.I; ctx.strokeStyle = P.panel; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(f.X(cur), f.Y(tq), 6, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+
+  /* --- Odczyty liczbowe i komunikat stanu --- */
+  function readoutsDC() {
+    const root = $('#dcReadouts');
+    const I = DC.current(DC.phi, DC.omega), E = DC.emf(DC.phi, DC.omega);
+    setR(root, 'angle', fmt(mod(DC.phi / DEG, 360), 0) + '°');
+    setR(root, 'R', fmt(DC.R(), 2) + ' Ω');
+    setR(root, 'I', fmt(I, 2) + ' A');
+    setR(root, 'E', fmt(E, 2) + ' V');
+    setR(root, 'tau', fmt(DC.driveTorque(DC.phi, DC.omega) * 1000, 1) + ' mN·m');
+    setR(root, 'rpm', fmt(Math.abs(DC.omega) * 60 / TAU, 0) + ' ' + t('rpmUnit'));
+    setR(root, 'dir', Math.abs(DC.omega) < 0.5 ? t('dirNone') : DC.omega < 0 ? t('dirCW') : t('dirCCW'));
+    const badge = $('#dcBadge');
+    let cls, msg;
+    if (DC.U === 0) { cls = 'stop'; msg = t('stateNoVoltage'); }
+    else if (DC.omegaSS() === 0 && Math.abs(DC.omega) < 0.5) { cls = 'stop'; msg = t('stateStopped'); }
+    else if (!DC.conducting(DC.phi)) { cls = 'dead'; msg = t('stateDead'); }
+    else { cls = 'ok'; msg = t('stateContact'); }
+    badge.className = 'badge ' + cls; if (badge.textContent !== msg) badge.textContent = msg;
+    DC.timebar.setReadout(speedText(DC.ts, DC.omega * DC.ts, DC.omega));
+  }
+
+  buildTimebar($('#dcTime'), DC);
+  CSPS.i18n.onChange(updateDCInputs);
+
+  CSPS.modules.dc = {
+    sim: DC,
+    frame(dt) { DC.update(dt); drawDC(); drawDCChart(); },
+    readouts: readoutsDC
+  };
+})();
+
+</script>
+  <script>
+/* js/modules/otto-engine.js */
+'use strict';
+/**
+ * Moduł B – czterosuwowy silnik spalinowy (cykl Otto).
+ * Model: mechanizm korbowy, gaz doskonały, spalanie wg funkcji Wiebego, całkowanie I zasady termodynamiki.
+ * Rysunek: przekrój cylindra + wykres p-V + tabela suwów + pasek cyklu.
+ */
+(() => {
+  const { $, $$, TAU, DEG, clamp, lerp, mixRGB, rgba, mod, setR } = CSPS.util;
+  const { t, fmt } = CSPS.i18n;
+  const P = CSPS.theme.palette;   // obiekt aktualizowany przy zmianie motywu
+  const { prep, arrow, text, roundRect, poly, chartFrame, niceTicks, niceMax } = CSPS.draw;
+  const { timeScale, buildTimebar, speedText } = CSPS.time;
+
+  const OT = {
+    eps: 10, adv: 25, rpm: 800,
+    theta: 30,                 // kąt obrotu wału [°], 0 = ZZ na początku ssania, cykl 0–720°
+    playing: true, speedPos: 20, stepDeg: 5,
+    Vd: 500,                   // pojemność skokowa [cm³]
+    gamma: 1.4, pIn: 0.9, pEx: 1.1, Q: 14,  // Q – ciepło spalania [bar·Vd]
+    burn: 50, T1: 320, lam: 0.5 / 1.6,
+    cyc: null,
+    sFrac(thDeg) {   // przemieszczenie tłoka od ZZ jako ułamek skoku (mechanizm korbowy)
+      const th = thDeg * DEG, r = 0.5, l = 1.6;
+      const x = r * Math.cos(th) + Math.sqrt(l * l - r * r * Math.sin(th) * Math.sin(th));
+      return (r + l - x) / (2 * r);
+    },
+    xb(thDeg, adv = this.adv) {      // udział spalonej mieszanki – funkcja Wiebego
+      const th0 = 360 - adv;
+      if (thDeg <= th0) return 0;
+      const u = (thDeg - th0) / this.burn;
+      if (u >= 1) return 1;
+      return (1 - Math.exp(-5 * u * u * u)) / (1 - Math.exp(-5));
+    },
+    /* Całkowanie sprężania, spalania i rozprężania (180°–540°) co 0,05°:
+       dp = −γ·p·dV/V + (γ−1)·dQ/V  (I zasada termodynamiki dla gazu doskonałego) */
+    integrate(adv, out) {
+      const vc = 1 / (this.eps - 1), g = this.gamma, sub = 10;
+      let pc = this.pIn, peak = pc, W = 0;
+      if (out) out[360] = pc;
+      for (let i = 360; i < 1080; i++) {
+        for (let k = 0; k < sub; k++) {
+          const a0 = i / 2 + k / (2 * sub), a1 = a0 + 1 / (2 * sub);
+          const v0 = vc + this.sFrac(a0), v1 = vc + this.sFrac(a1);
+          const dQ = this.Q * (this.xb(a1, adv) - this.xb(a0, adv));
+          const p0 = pc;
+          pc = pc * Math.pow(v0 / v1, g) + (g - 1) * dQ / v1;
+          W += 0.5 * (p0 + pc) * (v1 - v0);
+        }
+        if (out) out[i + 1] = pc;
+        peak = Math.max(peak, pc);
+      }
+      return { W, peak, pEnd: pc };
+    },
+    compute() {
+      const vc = 1 / (this.eps - 1), g = this.gamma;
+      const N = 1440;                     // co 0,5°
+      const p = new Float64Array(N + 1), V = new Float64Array(N + 1), T = new Float64Array(N + 1);
+      for (let i = 0; i <= N; i++) V[i] = vc + this.sFrac(i / 2);
+      // Ssanie (lekkie podciśnienie)
+      for (let i = 0; i < 360; i++) p[i] = this.pIn;
+      const res = this.integrate(this.adv, p);
+      this.pBlow = res.pEnd;
+      // Wydech: po otwarciu zaworu ciśnienie spada do ok. 1,1 bar
+      for (let i = 1080; i <= N; i++) p[i] = this.pEx;
+      // Temperatura z równania Clapeyrona: pV/T = const dla ładunku w cylindrze
+      const v1 = vc + 1;
+      for (let i = 0; i <= N; i++) {
+        if (i < 360) T[i] = this.T1;
+        else if (i < 1080) T[i] = this.T1 * (p[i] * V[i]) / (this.pIn * v1);
+        else T[i] = lerp(950, 700, (i - 1080) / 360);
+      }
+      // Praca netto = ∮ p dV  (praca w pętli wysokociśnieniowej + pętla wymiany ładunku)
+      const pump = (this.pIn - this.pEx) * 1;
+      const W = res.W + pump;
+      // Optymalne wyprzedzenie zapłonu (szukane w zakresie suwaka) – przeliczane tylko przy zmianie ε
+      if (this.optFor !== this.eps) {
+        let best = -Infinity, bestA = 0;
+        for (let a = 0; a <= 45; a++) { const w = this.integrate(a).W; if (w > best) { best = w; bestA = a; } }
+        this.optAdv = bestA; this.optFor = this.eps;
+      }
+      const Vd_m3 = this.Vd * 1e-6;
+      const W_J = W * 1e5 * Vd_m3, Q_J = this.Q * 1e5 * Vd_m3;
+      this.cyc = {
+        p, V, T, vc, pBlow: res.pEnd, peak: res.peak, W, W_J, Q_J,
+        eta: W_J / Q_J,
+        etaOtto: 1 - Math.pow(this.eps, 1 - g),
+        torque: W_J / (4 * Math.PI),
+        power: W_J * this.rpm / 120,
+        early: this.adv > this.optAdv + 12,
+        late: this.adv < this.optAdv - 10
+      };
+    },
+    at(th) {
+      const c = this.cyc, x = mod(th, 720) * 2;
+      const i = Math.floor(x), f = x - i;
+      const j = Math.min(i + 1, 1440);
+      const pick = arr => (i === 1079 ? arr[i] : lerp(arr[i], arr[j], f));
+      return { p: pick(c.p), V: pick(c.V), T: pick(c.T) };
+    },
+    omegaReal() { return this.rpm * TAU / 60; },
+    step(dir) { this.theta = mod(this.theta + dir * this.stepDeg, 720); },
+    reset() { this.theta = 30; this.playing = true; this.speedPos = 20; this.stepDeg = 5; },
+    update(dtWall) {
+      const om = this.omegaReal();
+      this.ts = timeScale(this, om);
+      this.anim = (this.anim || 0) + dtWall;
+      if (this.playing) this.theta = mod(this.theta + om * this.ts * dtWall / DEG, 720);
+    }
+  };
+  OT.compute();
+
+  const ottoCanvas = $('#ottoCanvas'), pvChart = $('#pvChart');
+  function updateOttoInputs() {
+    $('#otEpsOut').textContent = fmt(OT.eps, 1) + ' : 1';
+    $('#otAdvOut').textContent = OT.adv + '°';
+    $('#otRpmOut').textContent = OT.rpm + ' ' + t('rpmUnit');
+    const sp = $('#cbSpark');
+    if (sp) sp.style.left = ((360 - OT.adv) / 720 * 100) + '%';
+  }
+  $('#otEps').addEventListener('input', e => { OT.eps = +e.target.value; OT.compute(); updateOttoInputs(); });
+  $('#otAdv').addEventListener('input', e => { OT.adv = +e.target.value; OT.compute(); updateOttoInputs(); });
+  $('#otRpm').addEventListener('input', e => { OT.rpm = +e.target.value; OT.compute(); updateOttoInputs(); });
+
+  const C_MIX = [110, 190, 255], C_MIX_HOT = [28, 70, 160], C_FLAME = [255, 236, 140], C_HOT = [255, 140, 40],
+    C_BURNT = [170, 90, 60], C_EXH = [130, 132, 138];
+
+  function gasColor(th) {
+    const st = Math.floor(mod(th, 720) / 180);
+    const { p } = OT.at(th);
+    const xb = OT.xb(mod(th, 720));
+    const pc2 = OT.pIn * Math.pow(OT.eps, OT.gamma);
+    if (st === 0) return { c: C_MIX, a: 0.75 };
+    if (st === 3) {
+      const f = (mod(th, 720) - 540) / 180;
+      return { c: mixRGB(C_BURNT, C_EXH, 0.5 + f * 0.5), a: lerp(0.85, 0.6, f) };
+    }
+    // Sprężanie: gaz ciemnieje wraz ze wzrostem ciśnienia
+    const comp = mixRGB(C_MIX, C_MIX_HOT, (Math.log(Math.max(p, OT.pIn)) - Math.log(OT.pIn)) / (Math.log(pc2) - Math.log(OT.pIn)));
+    if (xb <= 0) return { c: comp, a: 0.85 };
+    // Spalanie i rozprężanie
+    const since = mod(th, 720) - (360 - OT.adv);
+    const flame = since < OT.burn ? mixRGB(C_FLAME, C_HOT, since / OT.burn) : mixRGB(C_HOT, C_BURNT, (since - OT.burn) / (540 - 360 + OT.adv - OT.burn));
+    return { c: mixRGB(comp, flame, Math.min(1, xb * 1.3)), a: 0.9 };
+  }
+
+  function drawOtto() {
+    const { ctx, w, h } = prep(ottoCanvas);
+    ctx.fillStyle = P.bg; ctx.fillRect(0, 0, w, h);
+    const th = OT.theta, thr = th * DEG, stroke = Math.floor(th / 180);
+    const u = Math.min(h / 5.15, w / 3.4);
+    const cx = w * 0.5;
+    const crankY = h - 1.0 * u;
+    const rc = 0.5, l = 1.6, Bw = 1.15 * u, wall = 0.13 * u;
+    const pinY = crankY - u * (rc * Math.cos(thr) + Math.sqrt(l * l - rc * rc * Math.sin(thr) ** 2));
+    const crown = pinY - 0.35 * u;
+    const crownTDC = crankY - u * (rc + l + 0.35);
+    const crownBDC = crankY - u * (l - rc + 0.35);
+    const hc = 1 / (OT.eps - 1);
+    const headB = crownTDC - hc * u;          // dolna płaszczyzna głowicy
+    const headT = headB - 0.48 * u;
+    const crankP = [cx + u * rc * Math.sin(thr), crankY - u * rc * Math.cos(thr)];
+
+    // Skrzynia korbowa
+    ctx.save();
+    ctx.fillStyle = P.dark ? '#1b222c' : '#e3e8ef'; ctx.strokeStyle = P.metalDark; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - Bw / 2 - wall, crownBDC + 0.7 * u);
+    ctx.lineTo(cx - Bw / 2 - wall - 0.25 * u, crankY - 0.2 * u);
+    ctx.arc(cx, crankY, 0.95 * u, Math.PI * 0.95, Math.PI * 0.05, true);
+    ctx.lineTo(cx + Bw / 2 + wall, crownBDC + 0.7 * u);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // Gaz w cylindrze
+    const g = gasColor(th);
+    ctx.fillStyle = rgba(g.c, g.a);
+    ctx.fillRect(cx - Bw / 2, headB, Bw, crown - headB);
+    // Kula ognia podczas spalania
+    const xb = OT.xb(th);
+    if (stroke >= 1 && stroke <= 2 && xb > 0 && xb < 1) {
+      const rad = Math.max(4, xb * Bw * 0.9);
+      const gr = ctx.createRadialGradient(cx, headB, 0, cx, headB, rad);
+      gr.addColorStop(0, 'rgba(255,255,230,0.95)'); gr.addColorStop(0.5, 'rgba(255,200,60,0.7)'); gr.addColorStop(1, 'rgba(255,120,20,0)');
+      ctx.save(); ctx.beginPath(); ctx.rect(cx - Bw / 2, headB, Bw, crown - headB); ctx.clip();
+      ctx.fillStyle = gr; ctx.fillRect(cx - Bw / 2, headB, Bw, crown - headB); ctx.restore();
+    }
+    // Cząsteczki gazu (ruch chaotyczny, szybszy w wyższej temperaturze)
+    {
+      const { T } = OT.at(th);
+      const vT = Math.sqrt(T / 300);
+      ctx.save(); ctx.beginPath(); ctx.rect(cx - Bw / 2, headB, Bw, crown - headB); ctx.clip();
+      ctx.fillStyle = P.dark ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.75)';
+      const n = 26;
+      for (let i = 0; i < n; i++) {
+        const ph1 = i * 12.9898, ph2 = i * 78.233;
+        const fx = (Math.sin(ph1 + OT.anim * 1.3 * vT + i) * 0.5 + 0.5);
+        const fy = (Math.sin(ph2 + OT.anim * 1.1 * vT * (1 + i % 3 * 0.2)) * 0.5 + 0.5);
+        ctx.beginPath(); ctx.arc(cx - Bw / 2 + 4 + fx * (Bw - 8), headB + 3 + fy * Math.max(1, crown - headB - 6), 1.8, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Korbowód
+    ctx.save(); ctx.lineCap = 'round';
+    ctx.strokeStyle = P.metalEdge; ctx.lineWidth = 0.2 * u;
+    ctx.beginPath(); ctx.moveTo(cx, pinY); ctx.lineTo(crankP[0], crankP[1]); ctx.stroke();
+    ctx.strokeStyle = P.metalDark; ctx.lineWidth = 0.16 * u;
+    ctx.beginPath(); ctx.moveTo(cx, pinY); ctx.lineTo(crankP[0], crankP[1]); ctx.stroke();
+    ctx.restore();
+
+    // Ściany cylindra
+    ctx.save();
+    ctx.fillStyle = P.metal; ctx.strokeStyle = P.metalEdge; ctx.lineWidth = 1;
+    const wallBottom = crownBDC + 0.62 * u;
+    for (const x of [cx - Bw / 2 - wall, cx + Bw / 2]) {
+      ctx.fillRect(x, headB, wall, wallBottom - headB);
+      ctx.strokeRect(x, headB, wall, wallBottom - headB);
+      // Kanały chłodzące
+      ctx.fillStyle = P.dark ? 'rgba(60,140,220,.25)' : 'rgba(80,150,230,.25)';
+      ctx.fillRect(x + wall * 0.3, headB + 0.15 * u, wall * 0.4, (wallBottom - headB) * 0.55);
+      ctx.fillStyle = P.metal;
+    }
+    ctx.restore();
+
+    // Tłok
+    ctx.save();
+    const pg = ctx.createLinearGradient(cx - Bw / 2, 0, cx + Bw / 2, 0);
+    pg.addColorStop(0, P.metalDark); pg.addColorStop(0.45, P.metalLight); pg.addColorStop(1, P.metalDark);
+    ctx.fillStyle = pg; ctx.strokeStyle = P.metalEdge; ctx.lineWidth = 1.5;
+    roundRect(ctx, cx - Bw / 2 + 1, crown, Bw - 2, 0.62 * u, 4); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = P.dark ? '#2b323b' : '#58626e'; ctx.lineWidth = 2;
+    for (let k = 0; k < 3; k++) {
+      const yy = crown + 0.07 * u + k * 0.07 * u;
+      ctx.beginPath(); ctx.moveTo(cx - Bw / 2 + 1, yy); ctx.lineTo(cx + Bw / 2 - 1, yy); ctx.stroke();
+    }
+    ctx.fillStyle = P.metalEdge; ctx.beginPath(); ctx.arc(cx, pinY, 0.07 * u, 0, TAU); ctx.fill();
+    ctx.restore();
+
+    // Wał korbowy z przeciwwagą
+    ctx.save();
+    ctx.fillStyle = P.metalDark; ctx.strokeStyle = P.metalEdge; ctx.lineWidth = 1.5;
+    // przeciwwaga po przeciwnej stronie czopa korbowego
+    const cwA = Math.atan2(crankP[1] - crankY, crankP[0] - cx) + Math.PI;
+    ctx.beginPath(); ctx.moveTo(cx, crankY);
+    ctx.arc(cx, crankY, 0.45 * u, cwA - 0.9, cwA + 0.9);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.lineCap = 'round'; ctx.strokeStyle = P.metalDark; ctx.lineWidth = 0.22 * u;
+    ctx.beginPath(); ctx.moveTo(cx, crankY); ctx.lineTo(crankP[0], crankP[1]); ctx.stroke();
+    ctx.fillStyle = P.metalLight; ctx.beginPath(); ctx.arc(cx, crankY, 0.1 * u, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = P.metalEdge; ctx.beginPath(); ctx.arc(crankP[0], crankP[1], 0.075 * u, 0, TAU); ctx.fill();
+    // Okrąg drogi czopa
+    ctx.setLineDash([3, 4]); ctx.strokeStyle = P.muted; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, crankY, rc * u, 0, TAU); ctx.stroke();
+    ctx.restore();
+
+    // Głowica
+    const headW = Bw + 2 * wall + 0.5 * u;
+    ctx.save();
+    ctx.fillStyle = P.metal; ctx.strokeStyle = P.metalEdge; ctx.lineWidth = 1.2;
+    ctx.fillRect(cx - headW / 2, headT, headW, headB - headT);
+    ctx.strokeRect(cx - headW / 2, headT, headW, headB - headT);
+    ctx.restore();
+
+    // Kanały dolotowy i wylotowy
+    const xi = cx - 0.27 * Bw, xe = cx + 0.27 * Bw, portW = 0.3 * Bw;
+    const intakeOpen = stroke === 0, exhaustOpen = stroke === 3;
+    const portEndL = cx - headW / 2 - 0.55 * u, portEndR = cx + headW / 2 + 0.55 * u;
+    const portY = headT + 0.16 * u;
+    const intakePath = [[portEndL, portY], [cx - headW / 2 + 0.05 * u, portY], [xi, headB - 0.2 * u], [xi, headB]];
+    const exhaustPath = [[xe, headB], [xe, headB - 0.2 * u], [cx + headW / 2 - 0.05 * u, portY], [portEndR, portY]];
+    ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'butt';
+    for (const [pth, col] of [[intakePath, rgba(C_MIX, 0.8)], [exhaustPath, exhaustOpen ? rgba(C_EXH, 0.9) : rgba(C_EXH, 0.55)]]) {
+      ctx.strokeStyle = P.metalEdge; ctx.lineWidth = portW + 3; poly(ctx, pth, false); ctx.stroke();
+      ctx.strokeStyle = P.bg; ctx.lineWidth = portW; poly(ctx, pth, false); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = portW; poly(ctx, pth, false); ctx.stroke();
+    }
+    // Przepływ gazu przez otwarty zawór
+    const flowPath = intakeOpen ? intakePath : exhaustOpen ? exhaustPath : null;
+    if (flowPath) {
+      ctx.setLineDash([5, 9]);
+      ctx.lineDashOffset = -OT.anim * 40;
+      ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.lineWidth = 2.5;
+      poly(ctx, flowPath, false); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+    text(ctx, t('lblIntake'), portEndL + 4, portY - portW / 2 - 9, { size: 11, align: 'left', color: P.muted });
+    text(ctx, t('lblExhaust'), portEndR - 4, portY - portW / 2 - 9, { size: 11, align: 'right', color: P.muted });
+    arrow(ctx, portEndL - 4, portY, portEndL + 0.3 * u, portY, intakeOpen ? '#2a8cff' : P.muted, 2, 7);
+    arrow(ctx, portEndR - 0.3 * u, portY, portEndR + 4, portY, exhaustOpen ? '#7a7f88' : P.muted, 2, 7);
+
+    // Zawory
+    const lift = (open, st) => open ? 0.13 * u * Math.sin(Math.PI * clamp((th - st * 180) / 180, 0, 1)) + 0.02 * u : 0;
+    for (const [x, isOpen, st] of [[xi, intakeOpen, 0], [xe, exhaustOpen, 3]]) {
+      const L = lift(isOpen, st);
+      const dw = portW * 1.15;
+      const yb = headB + L;
+      ctx.save();
+      ctx.fillStyle = P.metalLight; ctx.strokeStyle = P.metalEdge; ctx.lineWidth = 1.2;
+      // trzonek
+      ctx.fillRect(x - 0.035 * u, headT - 0.32 * u + L, 0.07 * u, yb - (headT - 0.32 * u + L));
+      ctx.strokeRect(x - 0.035 * u, headT - 0.32 * u + L, 0.07 * u, yb - (headT - 0.32 * u + L));
+      // grzybek
+      poly(ctx, [[x - dw / 2, yb], [x + dw / 2, yb], [x + 0.06 * u, yb - 0.09 * u], [x - 0.06 * u, yb - 0.09 * u]]);
+      ctx.fill(); ctx.stroke();
+      // sprężyna
+      ctx.strokeStyle = P.muted; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      const s0 = headT - 0.3 * u + L, s1 = headT;
+      for (let k = 0; k <= 8; k++) {
+        const yy = lerp(s0, s1, k / 8), xx = x + (k % 2 ? 1 : -1) * 0.1 * u;
+        k ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy);
+      }
+      ctx.stroke();
+      ctx.fillStyle = P.metalDark; ctx.fillRect(x - 0.13 * u, s0 - 0.04 * u, 0.26 * u, 0.04 * u);
+      ctx.restore();
+      text(ctx, isOpen ? t('open') : t('closed'), x, headT - 0.45 * u, { size: 10, weight: 800, color: isOpen ? P.B : P.muted });
+    }
+
+    // Świeca zapłonowa
+    ctx.save();
+    ctx.fillStyle = P.dark ? '#d9dde3' : '#f4f5f7'; ctx.strokeStyle = P.metalEdge; ctx.lineWidth = 1.2;
+    roundRect(ctx, cx - 0.07 * u, headT - 0.42 * u, 0.14 * u, 0.36 * u, 3); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = P.metalDark; ctx.fillRect(cx - 0.1 * u, headT - 0.08 * u, 0.2 * u, 0.1 * u);
+    ctx.fillStyle = P.metalEdge; ctx.fillRect(cx - 0.02 * u, headT, 0.04 * u, headB - headT + 0.05 * u);
+    ctx.restore();
+    // Iskra
+    const ign = 360 - OT.adv;
+    const sinceIgn = th - ign;
+    if (sinceIgn >= 0 && sinceIgn < 12) {
+      const k = 1 - sinceIgn / 12;
+      ctx.save();
+      const gl = ctx.createRadialGradient(cx, headB + 0.06 * u, 0, cx, headB + 0.06 * u, 0.5 * u * (0.5 + k));
+      gl.addColorStop(0, `rgba(255,255,200,${0.95 * k})`); gl.addColorStop(1, 'rgba(255,220,80,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx, headB + 0.06 * u, 0.5 * u * (0.5 + k), 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(255,255,255,${k})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, headB + 0.03 * u);
+      for (let z = 1; z <= 4; z++) ctx.lineTo(cx + (z % 2 ? 1 : -1) * 0.05 * u, headB + 0.03 * u + z * 0.035 * u);
+      ctx.stroke(); ctx.restore();
+      text(ctx, t('lblSparkNow'), cx, headB + 0.45 * u, { size: 14, weight: 800, color: '#e8a400', bg: P.bg });
+    }
+
+    // Znaczniki ZZ / ZW
+    ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = P.muted; ctx.lineWidth = 1;
+    const mx0 = cx + Bw / 2 + wall + 4, mx1 = mx0 + 0.32 * u;
+    for (const yy of [crownTDC, crownBDC]) { ctx.beginPath(); ctx.moveTo(mx0, yy); ctx.lineTo(mx1, yy); ctx.stroke(); }
+    ctx.restore();
+    text(ctx, t('TDC'), mx1 + 4, crownTDC, { size: 12, weight: 700, align: 'left', color: P.muted });
+    text(ctx, t('BDC'), mx1 + 4, crownBDC, { size: 12, weight: 700, align: 'left', color: P.muted });
+
+    // Opisy elementów
+    const lblX = cx - Bw / 2 - wall - 0.35 * u;
+    const leader = (x1, y1, x2, y2, s) => {
+      ctx.save(); ctx.strokeStyle = P.muted; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.restore();
+      text(ctx, s, x1 - 4, y1, { size: 12, align: 'right', color: P.text, weight: 600 });
+    };
+    leader(lblX, crown + 0.3 * u, cx - Bw / 2 + 4, crown + 0.3 * u, t('lblPiston'));
+    const rodMid = [(cx + crankP[0]) / 2, (pinY + crankP[1]) / 2];
+    leader(lblX, rodMid[1], rodMid[0] - 0.08 * u, rodMid[1], t('lblRod'));
+    leader(lblX, crankY + 0.55 * u, cx - 0.3 * u, crankY + 0.3 * u, t('lblCrank'));
+    text(ctx, t('lblIntakeValve'), xi - 0.1 * u, headT - 0.62 * u, { size: 11, align: 'right', color: P.muted });
+    text(ctx, t('lblExhaustValve'), xe + 0.1 * u, headT - 0.62 * u, { size: 11, align: 'left', color: P.muted });
+    text(ctx, t('lblSpark'), cx, headT - 0.82 * u, { size: 11, color: P.muted });
+
+    // Nagłówek suwu
+    text(ctx, `${stroke + 1}. ${t('s' + stroke)}`, w - 14, 22, { size: 18, weight: 800, align: 'right', color: P.st[stroke] });
+    text(ctx, `θ = ${fmt(th, 0)}°`, w - 14, 44, { size: 13, align: 'right', color: P.muted });
+    if (!OT.playing) text(ctx, t('paused'), w - 14, 64, { size: 11, align: 'right', color: P.muted, weight: 800 });
+  }
+
+  function drawPV() {
+    const { ctx, w, h } = prep(pvChart);
+    ctx.fillStyle = P.bg; ctx.fillRect(0, 0, w, h);
+    const c = OT.cyc, Vd = OT.Vd;
+    const vMax = (c.vc + 1) * Vd;
+    const pMax = c.peak;
+    const yTop = niceMax(pMax * 1.05, 5);
+    const f = chartFrame(ctx, w, h, {
+      x0: 0, x1: vMax * 1.05, y0: 0, y1: yTop,
+      xt: niceTicks(0, vMax * 1.05, 6).filter(v => v <= vMax * 1.05), yt: niceTicks(0, yTop, 5),
+      xl: t('vAxis'), yl: t('pAxis')
+    });
+    // Pętla pokolorowana suwami
+    ctx.save(); ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+    for (let s = 0; s < 4; s++) {
+      ctx.strokeStyle = P.st[s];
+      ctx.beginPath();
+      for (let i = s * 360; i <= (s === 2 ? 1079 : (s + 1) * 360); i++) {
+        const x = f.X(c.V[i] * Vd), y = f.Y(c.p[i]);
+        i === s * 360 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      if (s === 2) ctx.lineTo(f.X(c.V[1080] * Vd), f.Y(c.pBlow));
+      ctx.stroke();
+    }
+    // Spadek ciśnienia po otwarciu zaworu wydechowego (izochora przy ZW)
+    ctx.strokeStyle = P.st[3]; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(f.X(c.V[1080] * Vd), f.Y(c.pBlow)); ctx.lineTo(f.X(c.V[1080] * Vd), f.Y(OT.pEx)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    // Punkt zapłonu
+    const ii = Math.round((360 - OT.adv) * 2);
+    const ix = f.X(c.V[ii] * Vd), iy = f.Y(c.p[ii]);
+    ctx.save(); ctx.fillStyle = '#ffd23a'; ctx.strokeStyle = '#b07d00'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(ix, iy, 5, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
+    text(ctx, '⚡ ' + t('ignition'), ix + 8, iy - 10, { size: 11, align: 'left', color: P.text, bg: P.bg });
+    // Etykiety ZZ / ZW
+    text(ctx, t('TDC'), f.X(c.vc * Vd), f.m.t + f.ph - 10, { size: 10, color: P.muted, bg: P.bg });
+    text(ctx, t('BDC'), f.X(vMax), f.m.t + f.ph - 10, { size: 10, color: P.muted, bg: P.bg });
+    // Punkt bieżący
+    const cur = OT.at(OT.theta);
+    const st = Math.floor(OT.theta / 180);
+    ctx.save(); ctx.fillStyle = P.st[st]; ctx.strokeStyle = P.text; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(f.X(cur.V * Vd), f.Y(cur.p), 7, 0, TAU); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+
+
+  /* --- Odczyty liczbowe, ostrzeżenia, podświetlenie tabeli suwów --- */
+  function readoutsOtto() {
+    const root = $('#otReadouts'), c = OT.cyc;
+    const th = OT.theta, st = Math.floor(th / 180), cur = OT.at(th);
+    const pct = Math.round(OT.sFrac(th) * 100);
+    setR(root, 'stroke', `${st + 1}. ${t('s' + st)}`);
+    setR(root, 'crank', fmt(th, 0) + '°');
+    setR(root, 'piston', t(st % 2 === 0 ? 'pistonDown' : 'pistonUp', { pct }));
+    setR(root, 'p', fmt(cur.p, 1) + ' bar');
+    setR(root, 'V', fmt(cur.V * OT.Vd, 0) + ' cm³');
+    setR(root, 'T', fmt(cur.T - 273.15, 0) + ' °C');
+    setR(root, 'peak', fmt(c.peak, 1) + ' bar');
+    setR(root, 'W', fmt(c.W_J, 0) + ' J');
+    setR(root, 'eff', fmt(c.eta * 100, 1) + ' %');
+    setR(root, 'effOtto', fmt(c.etaOtto * 100, 1) + ' %');
+    setR(root, 'tq', fmt(c.torque, 1) + ' N·m');
+    setR(root, 'P', fmt(c.power / 1000, 2) + ' kW');
+    const warn = $('#otWarn');
+    const msg = c.peak > 100 ? t('knockWarn') : c.early ? t('earlyWarn', { opt: OT.optAdv }) : c.late ? t('lateWarn', { opt: OT.optAdv }) : '';
+    warn.hidden = !msg; if (warn.textContent !== msg) warn.textContent = msg;
+    $$('#strokeTable tbody tr').forEach(tr => tr.classList.toggle('active', +tr.dataset.stroke === st));
+    $$('#cycleBar .cb-seg').forEach((s, i) => s.classList.toggle('active', i === st));
+    const badge = $('#ottoBadge');
+    const m = `${st + 1}. ${t('s' + st)} · ${t('thIntake')}: ${st === 0 ? t('open') : t('closed')} · ${t('thExhaust')}: ${st === 3 ? t('open') : t('closed')}`;
+    badge.className = 'badge'; if (badge.textContent !== m) badge.textContent = m;
+    OT.timebar.setReadout(speedText(OT.ts, OT.omegaReal() * OT.ts, OT.omegaReal()));
+  }
+
+  buildTimebar($('#ottoTime'), OT);
+  CSPS.i18n.onChange(updateOttoInputs);
+
+  CSPS.modules.otto = {
+    sim: OT,
+    frame(dt) {
+      OT.update(dt); drawOtto(); drawPV();
+      $('#cbMarker').style.left = (OT.theta / 720 * 100) + '%';
+    },
+    readouts: readoutsOtto
+  };
+})();
+
+</script>
+  <script>
+/* js/modules/lesson.js */
+'use strict';
+/** Zakładka „Scenariusz lekcji”: minutnik 3 faz (10 + 25 + 10 min) i druk arkusza. */
+(() => {
+  const { $, $$ } = CSPS.util;
+  const { t } = CSPS.i18n;
+
+  const timer = {
+    durs: [600, 1500, 600], phase: 0, elapsed: 0, running: false, last: 0,
+    toggle() { this.running = !this.running; this.last = performance.now(); this.render(); },
+    next() { if (this.phase < 3) { this.phase++; this.elapsed = 0; } this.render(); },
+    reset() { this.phase = 0; this.elapsed = 0; this.running = false; this.render(); },
+    tick(now) {
+      if (!this.running) return;
+      this.elapsed += (now - this.last) / 1000; this.last = now;
+      while (this.phase < 3 && this.elapsed >= this.durs[this.phase]) { this.elapsed -= this.durs[this.phase]; this.phase++; }
+      if (this.phase >= 3) { this.running = false; this.elapsed = 0; }
+      this.render();
+    },
+    render() {
+      const done = this.phase >= 3;
+      const rem = done ? 0 : Math.max(0, this.durs[this.phase] - this.elapsed);
+      const mm = String(Math.floor(rem / 60)).padStart(2, '0'), ss = String(Math.floor(rem % 60)).padStart(2, '0');
+      const clock = $('#timerClock'); if (clock.textContent !== `${mm}:${ss}`) clock.textContent = `${mm}:${ss}`;
+      $('#timerPhase').textContent = done ? t('timerDone') : t('timerPhase', { n: this.phase + 1, name: t('phaseShort' + this.phase) });
+      for (let i = 0; i < 3; i++) {
+        const f = i < this.phase ? 1 : i === this.phase ? this.elapsed / this.durs[i] : 0;
+        $('#ttFill' + i).style.width = (f * 100).toFixed(2) + '%';
+      }
+      $('#timerStart').textContent = this.running ? t('timerPause') : t('timerStart');
+      $$('.phases li').forEach(li => li.classList.toggle('current', +li.dataset.phase === this.phase));
+    }
+  };
+  $('#timerStart').addEventListener('click', () => { if (timer.phase >= 3) timer.reset(); timer.toggle(); });
+  $('#timerNext').addEventListener('click', () => timer.next());
+  $('#timerReset').addEventListener('click', () => timer.reset());
+  $('#printBtn').addEventListener('click', () => window.print());
+
+  CSPS.i18n.onChange(() => timer.render());
+
+  CSPS.modules.lesson = {
+    tick: now => timer.tick(now)   // wywoływane w każdej klatce, niezależnie od aktywnej zakładki
+  };
+})();
+
+</script>
+  <script>
+/* js/app.js */
+'use strict';
+/**
+ * Punkt startowy aplikacji: zakładki, skróty klawiszowe i pętla animacji.
+ * Ładowany jako ostatni (patrz kolejność <script> w index.html).
+ *
+ * Kontrakt modułu w CSPS.modules[<id zakładki>] (wszystkie pola opcjonalne):
+ *   sim       – obiekt symulacji { playing, step(dir), timebar } (skróty klawiszowe)
+ *   frame(dt) – aktualizacja i rysowanie, wywoływane tylko gdy zakładka jest aktywna
+ *   readouts()– odświeżenie odczytów liczbowych (ok. 8× na sekundę)
+ *   tick(now) – wywoływane w każdej klatce, niezależnie od zakładki
+ */
+(() => {
+  const { $, $$ } = CSPS.util;
+
+  /* --- Zakładki --- */
+  let activeTab = 'dc';
+  function showTab(name) {
+    activeTab = name;
+    $$('.tab').forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+    $$('.tab-panel').forEach(p => { p.hidden = p.id !== 'tab-' + name; p.classList.toggle('active', p.id === 'tab-' + name); });
+  }
+  $$('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  document.addEventListener('click', e => {
+    const g = e.target.closest('[data-goto]');
+    if (g) { showTab(g.dataset.goto); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  });
+
+  /* --- Klawiatura: spacja = play/pauza, ←/→ = krok --- */
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+    const sim = CSPS.modules[activeTab] && CSPS.modules[activeTab].sim;
+    if (!sim) return;
+    if (e.code === 'Space') {
+      if (e.target.closest('button')) return;
+      e.preventDefault(); sim.playing = !sim.playing; sim.timebar.refreshPlay();
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault(); sim.playing = false; sim.timebar.refreshPlay(); sim.step(e.key === 'ArrowRight' ? 1 : -1);
+    }
+  });
+
+  /* --- Pętla animacji --- */
+  let lastReadout = 0;
+  CSPS.i18n.onChange(() => { lastReadout = 0; });
+  CSPS.i18n.apply();
+
+  let prev = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - prev) / 1000); prev = now;
+    const mods = CSPS.modules;
+    Object.values(mods).forEach(m => m.tick && m.tick(now));
+    const active = mods[activeTab];
+    if (active && active.frame) active.frame(dt);
+    if (active && active.readouts && now - lastReadout > 120) { lastReadout = now; active.readouts(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>

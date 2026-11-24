@@ -1,0 +1,65 @@
+/* Komponenty: canvasy, legenda, pasek czasu, przyciski, panel parametrów, odczyty. */
+/* ===== Wizualizacja ===== */
+.canvas-wrap { position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: var(--canvas); }
+.sim-canvas { display: block; width: 100%; }
+.sim-canvas.dc { aspect-ratio: 16 / 9; }
+.sim-canvas.otto { aspect-ratio: 4 / 3; }
+.chart-canvas { display: block; width: 100%; aspect-ratio: 16 / 8; border-radius: 10px; background: var(--canvas); border: 1px solid var(--border); }
+.badge {
+  display: block; margin-top: 10px; min-height: 2.1em;
+  padding: 5px 10px; border-radius: 8px; font-size: .85rem; font-weight: 600;
+  background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+.badge.ok { border-color: color-mix(in srgb, var(--vec-b) 60%, var(--border)); color: var(--vec-b); }
+.badge.dead { border-color: #e39a1b; color: #d27f00; background: color-mix(in srgb, #ffb12a 14%, var(--panel)); }
+.badge.stop { color: var(--muted); }
+
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 10px 0 0; font-size: .9rem; }
+.legend.small { font-size: .82rem; gap: 4px 14px; }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.sw { width: 18px; height: 6px; border-radius: 3px; display: inline-block; }
+.sw-b { background: var(--vec-b); } .sw-i { background: var(--vec-i); } .sw-f { background: var(--vec-f); }
+.c-b { color: var(--vec-b); } .c-i { color: var(--vec-i); } .c-f { color: var(--vec-f); }
+
+/* ===== Pasek czasu ===== */
+.timebar {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  margin-top: 12px; padding: 10px 12px; background: var(--panel-2); border-radius: 10px; border: 1px solid var(--border);
+}
+.tb-group { display: flex; align-items: center; gap: 6px; }
+.tb-step { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); margin-left: 6px; }
+.tb-step select { padding: 4px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); }
+.tb-speed { flex: 1; min-width: 240px; display: grid; grid-template-columns: auto 1fr; gap: 0 10px; align-items: center; }
+.tb-speed .tb-label { font-weight: 600; font-size: .88rem; }
+.tb-speed .tb-ends { grid-column: 2; display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); }
+.tb-readout { grid-column: 1 / -1; font-size: .82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.btn {
+  border: 1px solid var(--border); background: var(--panel); border-radius: 9px; padding: 6px 12px; cursor: pointer;
+  font-weight: 600; font-size: .88rem; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+.btn.primary:hover { filter: brightness(1.08); color: var(--accent-contrast); }
+.btn.icon { padding: 6px 9px; }
+.btn.icon svg { width: 18px; height: 18px; display: block; }
+
+/* ===== Panel boczny ===== */
+.side h3:not(:first-child) { margin-top: 18px; }
+.field { margin-bottom: 14px; }
+.field label, .field-label { display: flex; justify-content: space-between; gap: 8px; font-size: .9rem; font-weight: 600; margin-bottom: 4px; }
+.field output { color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+.polarity-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pol-text { font-size: .88rem; color: var(--muted); }
+.readouts { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 1.1fr); gap: 5px 12px; margin: 0; font-size: .88rem; }
+.readouts dt { color: var(--muted); }
+.readouts dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.warn { margin: 14px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-text); font-size: .85rem; }
+
+
+/* ===== Info ===== */
+.info p { margin: 0 0 10px; }
+.info p:last-child { margin-bottom: 0; }
+.info ul, .info ol { margin: 0 0 10px; padding-left: 22px; }
+.info li { margin-bottom: 6px; }

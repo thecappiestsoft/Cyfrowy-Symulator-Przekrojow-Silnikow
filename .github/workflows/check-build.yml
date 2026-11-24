@@ -1,0 +1,27 @@
+name: Sprawdź wersję jednoplikową
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check-dist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Sprawdź składnię JS
+        run: for f in $(find js tools -name '*.js' -o -name '*.mjs'); do node --check "$f"; done
+      - name: Zbuduj dist/symulator.html
+        run: node tools/build.mjs
+      - name: Porównaj z wersją w repozytorium
+        run: |
+          if ! git diff --exit-code -- dist/symulator.html; then
+            echo "::error::dist/symulator.html jest nieaktualny. Uruchom 'node tools/build.mjs' i zatwierdź wynik."
+            exit 1
+          fi

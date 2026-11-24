@@ -1,0 +1,2 @@
+# Jednolite końce linii (LF) – dzięki temu dist/symulator.html buduje się identycznie na Windows i Linux
+* text=auto eol=lf

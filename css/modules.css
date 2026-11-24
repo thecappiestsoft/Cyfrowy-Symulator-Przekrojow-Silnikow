@@ -1,0 +1,39 @@
+/* Elementy modułów: pasek cyklu Otto, tabela suwów, scenariusz lekcji. */
+/* ===== Pasek cyklu Otto ===== */
+.cycle-bar { position: relative; display: flex; margin-top: 10px; height: 26px; border-radius: 8px; overflow: hidden; font-size: .78rem; font-weight: 700; }
+.cb-seg { flex: 1; display: flex; align-items: center; justify-content: center; color: #fff; opacity: .55; transition: opacity .2s; }
+.cb-seg.active { opacity: 1; }
+.cb-seg.s0 { background: var(--st0); } .cb-seg.s1 { background: var(--st1); } .cb-seg.s2 { background: var(--st2); } .cb-seg.s3 { background: var(--st3); }
+.cb-marker { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--text); box-shadow: 0 0 0 1px var(--panel); }
+.cb-spark { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed #ffe14d; }
+
+/* ===== Tabela suwów ===== */
+.table-wrap { overflow-x: auto; }
+.stroke-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.stroke-table th, .stroke-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.stroke-table th { color: var(--muted); font-weight: 600; background: var(--panel-2); }
+.stroke-table tr { transition: background .2s; }
+.stroke-table tr.active td { background: var(--accent-soft); }
+.stroke-table tr.active td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+.v-open { color: var(--vec-b); font-weight: 700; }
+.v-closed { color: var(--muted); }
+
+
+/* ===== Scenariusz ===== */
+.lesson-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 16px; align-items: start; }
+@media (max-width: 900px) { .lesson-grid { grid-template-columns: 1fr; } }
+.lesson-grid .card h3:not(:first-child) { margin-top: 20px; }
+.timer { text-align: center; padding: 6px 0 4px; }
+.timer-phase { color: var(--muted); font-weight: 600; }
+.timer-clock { font-size: 3rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+.timer-track { display: flex; gap: 4px; height: 10px; margin: 6px 0 14px; }
+.tt-seg { background: var(--panel-2); border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+.tt-fill { height: 100%; width: 0; background: var(--accent); }
+.timer-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.phases { padding-left: 22px; margin: 0; }
+.phases li { padding: 8px 10px; border-radius: 10px; margin-bottom: 6px; }
+.phases li.current { background: var(--accent-soft); }
+.phases h4 { margin: 0 0 4px; }
+.phases p { margin: 0; }
+.phase-links { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+#printBtn { margin-top: 6px; }

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CSPS-Fizyka – Cyfrowy Symulator Przekrojów Silników</title>
+  <meta name="description" content="Interaktywny symulator silnika elektrycznego prądu stałego i czterosuwowego silnika spalinowego (cykl Otto) dla szkół.">
+  <script>
+    // Ustaw motyw przed renderowaniem, aby uniknąć mignięcia
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('csps-theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='21' fill='none' stroke='%232a66c9' stroke-width='3'/%3E%3Ccircle cx='24' cy='24' r='6' fill='%232a66c9'/%3E%3Cpath d='M24 24 L35 15' stroke='%232a66c9' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/modules.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="21" fill="none" stroke="currentColor" stroke-width="3"/>
+        <path d="M24 9v6M24 33v6M9 24h6M33 24h6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="24" cy="24" r="6" fill="currentColor"/>
+        <path d="M24 24 L35 15" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1 data-i18n="appTitle">CSPS-Fizyka</h1>
+        <p class="subtitle" data-i18n="appSubtitle"></p>
+      </div>
+    </div>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" role="tab" data-tab="dc" aria-selected="true" data-i18n="tabDC"></button>
+      <button class="tab" role="tab" data-tab="otto" aria-selected="false" data-i18n="tabOtto"></button>
+      <button class="tab" role="tab" data-tab="lesson" aria-selected="false" data-i18n="tabLesson"></button>
+    </nav>
+
+    <div class="toggles">
+      <div class="seg" role="group" data-i18n-aria="langGroup">
+        <button class="seg-btn" data-lang="pl" lang="pl">PL</button>
+        <button class="seg-btn" data-lang="en" lang="en">EN</button>
+      </div>
+      <div class="seg" role="group" data-i18n-aria="themeGroup">
+        <button class="seg-btn icon" data-theme-btn="light" data-i18n-title="themeLight">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g></svg>
+        </button>
+        <button class="seg-btn icon" data-theme-btn="dark" data-i18n-title="themeDark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= MODUŁ A: SILNIK DC ================= -->
+    <section id="tab-dc" class="tab-panel active" role="tabpanel">
+      <h2 class="module-title" data-i18n="dcTitle"></h2>
+      <div class="module-grid">
+        <div class="card viz-card">
+          <div class="canvas-wrap">
+            <canvas id="dcCanvas" class="sim-canvas dc"></canvas>
+          </div>
+          <div id="dcBadge" class="badge" role="status"></div>
+          <ul class="legend">
+            <li><span class="sw sw-b"></span><b>B</b> – <span data-i18n="legendB"></span></li>
+            <li><span class="sw sw-i"></span><b>I</b> – <span data-i18n="legendI"></span></li>
+            <li><span class="sw sw-f"></span><b>F</b> – <span data-i18n="legendF"></span></li>
+          </ul>
+          <div class="timebar" id="dcTime"></div>
+        </div>
+
+        <aside class="card side">
+          <h3 data-i18n="params"></h3>
+          <div class="field">
+            <label for="dcU"><span data-i18n="voltage"></span> <output id="dcUOut"></output></label>
+            <input type="range" id="dcU" min="0" max="12" step="0.5" value="6">
+          </div>
+          <div class="field">
+            <label for="dcN"><span data-i18n="turns"></span> <output id="dcNOut"></output></label>
+            <input type="range" id="dcN" min="1" max="50" step="1" value="20">
+          </div>
+          <div class="field">
+            <span class="field-label" data-i18n="polarity"></span>
+            <div class="polarity-row">
+              <span id="dcPolText" class="pol-text"></span>
+              <button class="btn" id="dcPol" data-i18n="reversePolarity"></button>
+            </div>
+          </div>
+
+          <h3 data-i18n="measurements"></h3>
+          <dl class="readouts" id="dcReadouts">
+            <dt data-i18n="rAngle"></dt><dd data-r="angle"></dd>
+            <dt data-i18n="rResistance"></dt><dd data-r="R"></dd>
+            <dt data-i18n="rCurrent"></dt><dd data-r="I"></dd>
+            <dt data-i18n="rEmf"></dt><dd data-r="E"></dd>
+            <dt data-i18n="rTorque"></dt><dd data-r="tau"></dd>
+            <dt data-i18n="rSpeed"></dt><dd data-r="rpm"></dd>
+            <dt data-i18n="rDirection"></dt><dd data-r="dir"></dd>
+          </dl>
+        </aside>
+      </div>
+
+      <div class="lower-grid">
+        <div class="card">
+          <h3 data-i18n="torqueChart"></h3>
+          <canvas id="dcChart" class="chart-canvas"></canvas>
+        </div>
+        <div class="card info" data-i18n-html="dcInfoHtml"></div>
+      </div>
+    </section>
+
+    <!-- ================= MODUŁ B: SILNIK OTTO ================= -->
+    <section id="tab-otto" class="tab-panel" role="tabpanel" hidden>
+      <h2 class="module-title" data-i18n="ottoTitle"></h2>
+      <div class="module-grid">
+        <div class="card viz-card">
+          <div class="canvas-wrap">
+            <canvas id="ottoCanvas" class="sim-canvas otto"></canvas>
+          </div>
+          <div id="ottoBadge" class="badge" role="status"></div>
+          <div class="cycle-bar" id="cycleBar" aria-hidden="true">
+            <div class="cb-seg s0"><span data-i18n="s0"></span></div>
+            <div class="cb-seg s1"><span data-i18n="s1"></span></div>
+            <div class="cb-seg s2"><span data-i18n="s2"></span></div>
+            <div class="cb-seg s3"><span data-i18n="s3"></span></div>
+            <div class="cb-spark" id="cbSpark" title="⚡"></div>
+            <div class="cb-marker" id="cbMarker"></div>
+          </div>
+          <div class="timebar" id="ottoTime"></div>
+        </div>
+
+        <aside class="card side">
+          <h3 data-i18n="params"></h3>
+          <div class="field">
+            <label for="otEps"><span data-i18n="compression"></span> <output id="otEpsOut"></output></label>
+            <input type="range" id="otEps" min="6" max="14" step="0.5" value="10">
+          </div>
+          <div class="field">
+            <label for="otAdv"><span data-i18n="advance"></span> <output id="otAdvOut"></output></label>
+            <input type="range" id="otAdv" min="0" max="45" step="1" value="25">
+          </div>
+          <div class="field">
+            <label for="otRpm"><span data-i18n="idle"></span> <output id="otRpmOut"></output></label>
+            <input type="range" id="otRpm" min="600" max="1200" step="50" value="800">
+          </div>
+
+          <h3 data-i18n="measurements"></h3>
+          <dl class="readouts" id="otReadouts">
+            <dt data-i18n="rStroke"></dt><dd data-r="stroke"></dd>
+            <dt data-i18n="rCrank"></dt><dd data-r="crank"></dd>
+            <dt data-i18n="rPiston"></dt><dd data-r="piston"></dd>
+            <dt data-i18n="rPressure"></dt><dd data-r="p"></dd>
+            <dt data-i18n="rVolume"></dt><dd data-r="V"></dd>
+            <dt data-i18n="rTemp"></dt><dd data-r="T"></dd>
+            <dt data-i18n="rPeak"></dt><dd data-r="peak"></dd>
+            <dt data-i18n="rWork"></dt><dd data-r="W"></dd>
+            <dt data-i18n="rEff"></dt><dd data-r="eff"></dd>
+            <dt data-i18n="rEffOtto"></dt><dd data-r="effOtto"></dd>
+            <dt data-i18n="rTorqueAvg"></dt><dd data-r="tq"></dd>
+            <dt data-i18n="rPower"></dt><dd data-r="P"></dd>
+          </dl>
+          <p class="warn" id="otWarn" hidden></p>
+        </aside>
+      </div>
+
+      <div class="lower-grid">
+        <div class="card">
+          <h3 data-i18n="pvChart"></h3>
+          <canvas id="pvChart" class="chart-canvas"></canvas>
+          <ul class="legend small">
+            <li><span class="sw" style="background:var(--st0)"></span><span data-i18n="s0"></span></li>
+            <li><span class="sw" style="background:var(--st1)"></span><span data-i18n="s1"></span></li>
+            <li><span class="sw" style="background:var(--st2)"></span><span data-i18n="s2"></span></li>
+            <li><span class="sw" style="background:var(--st3)"></span><span data-i18n="s3"></span></li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3 data-i18n="strokeTable"></h3>
+          <div class="table-wrap">
+            <table class="stroke-table" id="strokeTable">
+              <thead>
+                <tr>
+                  <th data-i18n="thStroke"></th>
+                  <th data-i18n="thPiston"></th>
+                  <th data-i18n="thIntake"></th>
+                  <th data-i18n="thExhaust"></th>
+                  <th data-i18n="thPhen"></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-stroke="0"><td><b>1. <span data-i18n="s0"></span></b></td><td data-i18n="posDown"></td><td class="v-open" data-i18n="open"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph0"></td></tr>
+                <tr data-stroke="1"><td><b>2. <span data-i18n="s1"></span></b></td><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph1"></td></tr>
+                <tr data-stroke="2"><td><b>3. <span data-i18n="s2"></span></b></td><td data-i18n="posDown"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph2"></td></tr>
+                <tr data-stroke="3"><td><b>4. <span data-i18n="s3"></span></b></td><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-open" data-i18n="open"></td><td data-i18n="ph3"></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card info" data-i18n-html="ottoInfoHtml"></div>
+    </section>
+
+    <!-- ================= SCENARIUSZ LEKCJI ================= -->
+    <section id="tab-lesson" class="tab-panel" role="tabpanel" hidden>
+      <h2 class="module-title" data-i18n="lessonTitle"></h2>
+      <div class="lesson-grid">
+        <div class="card">
+          <h3 data-i18n="timerTitle"></h3>
+          <div class="timer">
+            <div class="timer-phase" id="timerPhase"></div>
+            <div class="timer-clock" id="timerClock">10:00</div>
+            <div class="timer-track">
+              <div class="tt-seg" style="flex:10"><div class="tt-fill" id="ttFill0"></div></div>
+              <div class="tt-seg" style="flex:25"><div class="tt-fill" id="ttFill1"></div></div>
+              <div class="tt-seg" style="flex:10"><div class="tt-fill" id="ttFill2"></div></div>
+            </div>
+            <div class="timer-btns">
+              <button class="btn primary" id="timerStart" data-i18n="timerStart"></button>
+              <button class="btn" id="timerNext" data-i18n="timerNext"></button>
+              <button class="btn" id="timerReset" data-i18n="reset"></button>
+            </div>
+          </div>
+          <h3 data-i18n="goalsTitle"></h3>
+          <div class="info" data-i18n-html="goalsHtml"></div>
+        </div>
+        <div class="card">
+          <h3 data-i18n="scenarioTitle"></h3>
+          <ol class="phases">
+            <li data-phase="0"><h4 data-i18n="phase1Title"></h4><div data-i18n-html="phase1Html"></div></li>
+            <li data-phase="1"><h4 data-i18n="phase2Title"></h4><div data-i18n-html="phase2Html"></div>
+              <div class="phase-links">
+                <button class="btn" data-goto="dc" data-i18n="gotoDC"></button>
+                <button class="btn" data-goto="otto" data-i18n="gotoOtto"></button>
+              </div>
+            </li>
+            <li data-phase="2"><h4 data-i18n="phase3Title"></h4><div data-i18n-html="phase3Html"></div></li>
+          </ol>
+          <h3 data-i18n="worksheetTitle"></h3>
+          <div class="info" data-i18n-html="worksheetHtml"></div>
+          <button class="btn" id="printBtn" data-i18n="printSheet"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">© 2026 CappySoft.pl</footer>
+
+  <!-- Kolejność ma znaczenie: narzędzia → słowniki → rdzeń → moduły → app.js -->
+  <script src="js/core/utils.js"></script>
+  <script src="js/i18n/pl.js"></script>
+  <script src="js/i18n/en.js"></script>
+  <script src="js/core/i18n.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/draw.js"></script>
+  <script src="js/core/timebar.js"></script>
+  <script src="js/modules/dc-motor.js"></script>
+  <script src="js/modules/otto-engine.js"></script>
+  <script src="js/modules/lesson.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
