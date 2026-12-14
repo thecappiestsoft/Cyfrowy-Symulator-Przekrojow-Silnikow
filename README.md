@@ -1,5 +1,7 @@
 # CSPS-Fizyka – Cyfrowy Symulator Przekrojów Silników
 
+🌐 **Opis, zrzuty ekranu i wskazówki dla nauczycieli:** [Cyfrowy Symulator Przekrojów Silników na CappySoft.pl](https://cappysoft.pl/2026/11/16/cyfrowy-symulator-przekrojow-silnikow/)
+
 Interaktywny symulator dla lekcji fizyki (klasy 7–8 szkoły podstawowej i szkoły ponadpodstawowe):
 
 - **Moduł A** – silnik elektryczny prądu stałego (DC): siła elektrodynamiczna, komutator, martwy punkt, wykres momentu obrotowego.
