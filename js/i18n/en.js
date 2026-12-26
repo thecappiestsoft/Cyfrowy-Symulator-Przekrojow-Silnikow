@@ -184,5 +184,15 @@ CSPS.translations.en = {
       <li>Change the compression ratio from 6 to 12. How did the area of the p-V loop and the efficiency change?</li>
       <li>Find the ignition advance that gives the largest net work per cycle. Why is too early ignition unfavourable?</li>
     </ol>`,
-    printSheet: 'Print worksheet'
+    printSheet: 'Print worksheet',
+
+    /* cappy-a11y v1 */
+    skip: 'Skip to content',
+    tabsLabel: 'Modules',
+    cvDC: 'Cross-section of a DC motor. {state}. Loop angle {angle}, current {I}, direction of rotation: {dir}.',
+    cvDCRun: 'Animation: cross-section of a DC motor. Pause it to hear the state; the values are in the measurements table.',
+    cvTorque: 'Torque against loop angle. Highest torque {max} mN·m, mean {mean} mN·m, zero at the dead points at 90° and 270°.',
+    cvOtto: 'Cross-section of a four-stroke engine. {state}. Crank angle {angle}, piston: {piston}.',
+    cvOttoRun: 'Animation: cross-section of a four-stroke engine. Pause it to hear the state; the values are in the measurements table.',
+    cvPV: 'Pressure against volume: a closed loop of four strokes. Highest pressure {peak} bar, ignition {adv}° before TDC, work per cycle {work} J.'
 };

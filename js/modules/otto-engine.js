@@ -9,12 +9,12 @@
   const { t, fmt } = CSPS.i18n;
   const P = CSPS.theme.palette;   // obiekt aktualizowany przy zmianie motywu
   const { prep, arrow, text, roundRect, poly, chartFrame, niceTicks, niceMax } = CSPS.draw;
-  const { timeScale, buildTimebar, speedText } = CSPS.time;
+  const { timeScale, buildTimebar, speedText, describe } = CSPS.time;
 
   const OT = {
     eps: 10, adv: 25, rpm: 800,
     theta: 30,                 // kąt obrotu wału [°], 0 = ZZ na początku ssania, cykl 0–720°
-    playing: true, speedPos: 20, stepDeg: 5,
+    playing: !matchMedia('(prefers-reduced-motion: reduce)').matches, speedPos: 20, stepDeg: 5,
     Vd: 500,                   // pojemność skokowa [cm³]
     gamma: 1.4, pIn: 0.9, pEx: 1.1, Q: 14,  // Q – ciepło spalania [bar·Vd]
     burn: 50, T1: 320, lam: 0.5 / 1.6,
@@ -99,11 +99,11 @@
     },
     omegaReal() { return this.rpm * TAU / 60; },
     step(dir) { this.theta = mod(this.theta + dir * this.stepDeg, 720); },
-    reset() { this.theta = 30; this.playing = true; this.speedPos = 20; this.stepDeg = 5; },
+    reset() { this.theta = 30; this.playing = !matchMedia('(prefers-reduced-motion: reduce)').matches; this.speedPos = 20; this.stepDeg = 5; },
     update(dtWall) {
       const om = this.omegaReal();
       this.ts = timeScale(this, om);
-      this.anim = (this.anim || 0) + dtWall;
+      if (this.playing || !matchMedia('(prefers-reduced-motion: reduce)').matches) this.anim = (this.anim || 0) + dtWall;
       if (this.playing) this.theta = mod(this.theta + om * this.ts * dtWall / DEG, 720);
     }
   };
@@ -314,7 +314,7 @@
       ctx.stroke();
       ctx.fillStyle = P.metalDark; ctx.fillRect(x - 0.13 * u, s0 - 0.04 * u, 0.26 * u, 0.04 * u);
       ctx.restore();
-      text(ctx, isOpen ? t('open') : t('closed'), x, headT - 0.45 * u, { size: 10, weight: 800, color: isOpen ? P.B : P.muted });
+      text(ctx, isOpen ? t('open') : t('closed'), x, headT - 0.45 * u, { size: 10, weight: 800, color: isOpen ? P.Bt : P.muted });
     }
 
     // Świeca zapłonowa
@@ -337,7 +337,7 @@
       ctx.beginPath(); ctx.moveTo(cx, headB + 0.03 * u);
       for (let z = 1; z <= 4; z++) ctx.lineTo(cx + (z % 2 ? 1 : -1) * 0.05 * u, headB + 0.03 * u + z * 0.035 * u);
       ctx.stroke(); ctx.restore();
-      text(ctx, t('lblSparkNow'), cx, headB + 0.45 * u, { size: 14, weight: 800, color: '#e8a400', bg: P.bg });
+      text(ctx, t('lblSparkNow'), cx, headB + 0.45 * u, { size: 14, weight: 800, color: P.dark ? '#e8a400' : '#8a5a00', bg: P.bg });
     }
 
     // Znaczniki ZZ / ZW
@@ -364,7 +364,7 @@
     text(ctx, t('lblSpark'), cx, headT - 0.82 * u, { size: 11, color: P.muted });
 
     // Nagłówek suwu
-    text(ctx, `${stroke + 1}. ${t('s' + stroke)}`, w - 14, 22, { size: 18, weight: 800, align: 'right', color: P.st[stroke] });
+    text(ctx, `${stroke + 1}. ${t('s' + stroke)}`, w - 14, 22, { size: 18, weight: 800, align: 'right', color: P.dark ? ['#4aa3f0', '#a08ae8', '#f08a24', '#a3acb7'][stroke] : ['#1a66b0', '#6a4bc4', '#9a5200', '#59626d'][stroke] });
     text(ctx, `θ = ${fmt(th, 0)}°`, w - 14, 44, { size: 13, align: 'right', color: P.muted });
     if (!OT.playing) text(ctx, t('paused'), w - 14, 64, { size: 11, align: 'right', color: P.muted, weight: 800 });
   }
@@ -440,6 +440,11 @@
     const badge = $('#ottoBadge');
     const m = `${st + 1}. ${t('s' + st)} · ${t('thIntake')}: ${st === 0 ? t('open') : t('closed')} · ${t('thExhaust')}: ${st === 3 ? t('open') : t('closed')}`;
     badge.className = 'badge'; if (badge.textContent !== m) badge.textContent = m;
+    // cappy-a11y v1: opisy rysunków
+    describe(OT, ottoCanvas, t('cvOttoRun'), t('cvOtto', { state: m, angle: fmt(th, 0) + '°', piston: t(st % 2 === 0 ? 'pistonDown' : 'pistonUp', { pct }) }), fmt(th, 0) + '°. ' + m);
+    const pv = t('cvPV', { peak: fmt(c.peak, 1), adv: OT.adv, work: fmt(c.W_J, 0) });
+    if (pvChart.getAttribute('aria-label') !== pv) pvChart.setAttribute('aria-label', pv);
+    if (warn.a11y !== msg) { if (warn.a11y !== undefined && msg) announce(msg); warn.a11y = msg; }
     OT.timebar.setReadout(speedText(OT.ts, OT.omegaReal() * OT.ts, OT.omegaReal()));
   }
 

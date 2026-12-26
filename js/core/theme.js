@@ -13,7 +13,7 @@
       dark: document.documentElement.dataset.theme === 'dark',
       bg: g('canvas'), panel: g('panel'), text: g('text'), muted: g('muted'), grid: g('grid'), border: g('border'),
       metal: g('metal'), metalDark: g('metal-dark'), metalLight: g('metal-light'), metalEdge: g('metal-edge'),
-      copper: g('copper'), B: g('vec-b'), I: g('vec-i'), F: g('vec-f'), accent: g('accent'),
+      copper: g('copper'), B: g('vec-b'), Bt: g('vec-b-text'), I: g('vec-i'), F: g('vec-f'), accent: g('accent'),
       magN: g('mag-n'), magS: g('mag-s'), st: [g('st0'), g('st1'), g('st2'), g('st3')]
     });
   }

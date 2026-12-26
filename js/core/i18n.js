@@ -28,6 +28,7 @@
 
   function apply() {
     document.documentElement.lang = lang;
+    ['a11y-polite', 'a11y-alert'].forEach(id => { document.getElementById(id).textContent = ''; }); // cappy-a11y v1: bez starego komunikatu w poprzednim języku
     document.title = t('docTitle');
     $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     $$('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });

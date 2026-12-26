@@ -16,18 +16,26 @@
   let activeTab = 'dc';
   function showTab(name) {
     activeTab = name;
-    $$('.tab').forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+    $$('.tab').forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
     $$('.tab-panel').forEach(p => { p.hidden = p.id !== 'tab-' + name; p.classList.toggle('active', p.id === 'tab-' + name); });
   }
   $$('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  // cappy-a11y v1: strzałki, Home i End zmieniają zakładkę
+  $('.tabs').addEventListener('keydown', e => {
+    const all = $$('.tab'), i = all.indexOf(e.target);
+    const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (i < 0 || n === undefined) return;
+    e.preventDefault();
+    const b = all[(n + all.length) % all.length]; showTab(b.dataset.tab); b.focus();
+  });
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-goto]');
-    if (g) { showTab(g.dataset.goto); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (g) { showTab(g.dataset.goto); $('#tab-' + g.dataset.goto).focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   });
 
   /* --- Klawiatura: spacja = play/pauza, ←/→ = krok --- */
   document.addEventListener('keydown', e => {
-    if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest('input, select, textarea, [role="tab"], .table-wrap') || e.ctrlKey || e.metaKey || e.altKey) return;
     const sim = CSPS.modules[activeTab] && CSPS.modules[activeTab].sim;
     if (!sim) return;
     if (e.code === 'Space') {

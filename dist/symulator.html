@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CSPS-Fizyka – Cyfrowy Symulator Przekrojów Silników</title>
+  <meta name="cappy-a11y" content="v1">
   <meta name="description" content="Interaktywny symulator silnika elektrycznego prądu stałego i czterosuwowego silnika spalinowego (cykl Otto) dla szkół.">
   <script>
     // Ustaw motyw przed renderowaniem, aby uniknąć mignięcia
@@ -32,7 +33,7 @@
   --border: #dbe2ec; --accent: #2a66c9; --accent-soft: #e3ecfa; --accent-contrast: #fff;
   --canvas: #fbfcfe; --grid: #e4e9f0;
   --metal: #a4adb9; --metal-dark: #6f7a88; --metal-light: #d3d9e1; --metal-edge: #4d5764;
-  --copper: #c06f2e; --vec-b: #17914c; --vec-i: #d62f2f; --vec-f: #1f5fe0;
+  --copper: #c06f2e; --vec-b: #17914c; --vec-b-text: #0f6b37; /* cappy-a11y v1: ciemniejszy do napisów */ --vec-i: #d62f2f; --vec-f: #1f5fe0;
   --mag-n: #c9504b; --mag-s: #5f7387;
   --warn-bg: #fff4e0; --warn-text: #8a4b00; --shadow: 0 1px 2px rgba(20,30,50,.06), 0 4px 16px rgba(20,30,50,.06);
 }
@@ -41,7 +42,7 @@
   --border: #2a3443; --accent: #5d9bff; --accent-soft: #1d2d47; --accent-contrast: #0d1218;
   --canvas: #111821; --grid: #253041;
   --metal: #75808e; --metal-dark: #4c5663; --metal-light: #a2acb8; --metal-edge: #c4ccd6;
-  --copper: #dd8d4b; --vec-b: #36cf78; --vec-i: #ff5a5a; --vec-f: #5b9bff;
+  --copper: #dd8d4b; --vec-b: #36cf78; --vec-b-text: #36cf78; --vec-i: #ff5a5a; --vec-f: #5b9bff;
   --mag-n: #c55a55; --mag-s: #5e7891;
   --warn-bg: #3a2a10; --warn-text: #ffcf8a; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
 }
@@ -143,8 +144,8 @@ main { flex: 1; width: 100%; max-width: 1400px; margin: 0 auto; padding: 18px 20
   padding: 5px 10px; border-radius: 8px; font-size: .85rem; font-weight: 600;
   background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow);
 }
-.badge.ok { border-color: color-mix(in srgb, var(--vec-b) 60%, var(--border)); color: var(--vec-b); }
-.badge.dead { border-color: #e39a1b; color: #d27f00; background: color-mix(in srgb, #ffb12a 14%, var(--panel)); }
+.badge.ok { border-color: color-mix(in srgb, var(--vec-b) 60%, var(--border)); color: var(--vec-b-text); }
+.badge.dead { border-color: #e39a1b; color: var(--warn-text); background: color-mix(in srgb, #ffb12a 14%, var(--panel)); }
 .badge.stop { color: var(--muted); }
 
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 10px 0 0; font-size: .9rem; }
@@ -152,7 +153,7 @@ main { flex: 1; width: 100%; max-width: 1400px; margin: 0 auto; padding: 18px 20
 .legend li { display: flex; align-items: center; gap: 6px; }
 .sw { width: 18px; height: 6px; border-radius: 3px; display: inline-block; }
 .sw-b { background: var(--vec-b); } .sw-i { background: var(--vec-i); } .sw-f { background: var(--vec-f); }
-.c-b { color: var(--vec-b); } .c-i { color: var(--vec-i); } .c-f { color: var(--vec-f); }
+.c-b { color: var(--vec-b-text); } .c-i { color: var(--vec-i); } .c-f { color: var(--vec-f); }
 
 /* ===== Pasek czasu ===== */
 .timebar {
@@ -217,7 +218,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 .stroke-table tr { transition: background .2s; }
 .stroke-table tr.active td { background: var(--accent-soft); }
 .stroke-table tr.active td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
-.v-open { color: var(--vec-b); font-weight: 700; }
+.v-open { color: var(--vec-b-text); font-weight: 700; }
 .v-closed { color: var(--muted); }
 
 
@@ -241,8 +242,61 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
 #printBtn { margin-top: 6px; }
 
 </style>
+  <style>
+/* css/cappy-a11y.css */
+/* cappy-a11y v1 – fragmenty ze wzorca WCAG dla aplikacji CappySoft (kopia lokalna, tylko to, czego ta aplikacja potrzebuje) */
+:root { --c-accent: #8A5A2B; --c-on-accent: #FFFFFF; --c-focus: #0B5CAD; }
+
+/* Tylko dla czytników ekranu */
+.sr-only {
+  position: absolute !important; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Link „Przejdź do treści” – widoczny po Tab */
+.skip-link {
+  position: absolute; left: 0.5rem; top: -6rem; z-index: 1000;
+  padding: 0.5rem 1rem; background: var(--c-accent); color: var(--c-on-accent);
+  border-radius: 0.5rem; text-decoration: none; font-weight: 600;
+}
+.skip-link:focus { top: 0.5rem; }
+main:focus { outline: none; } /* fokus programowy po zmianie ekranu */
+
+/* Tryb wymuszonych kolorów (Windows) */
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid CanvasText; }
+  [aria-pressed="true"], [aria-current] { outline: 3px solid Highlight; outline-offset: -5px; }
+}
+@media print { .skip-link, #a11y-polite, #a11y-alert { display: none; } }
+
+/* Pasek cyklu: napis czytelny na każdym kolorze, bieżący suw także podkreślony */
+.cb-seg { opacity: 1; color: #10161e; transition: background .2s; }
+.cb-seg.s0 { --s: var(--st0); } .cb-seg.s1 { --s: var(--st1); } .cb-seg.s2 { --s: var(--st2); } .cb-seg.s3 { --s: var(--st3); }
+.cb-seg[class] { background: color-mix(in srgb, var(--s) 50%, #fff); }
+[data-theme="dark"] .cb-seg[class] { background: color-mix(in srgb, var(--s) 45%, #161d27); color: #fff; }
+.cb-seg.active[class], [data-theme="dark"] .cb-seg.active[class] { background: var(--s); color: #10161e; text-decoration: underline; }
+.cb-seg.s1.active[class], [data-theme="dark"] .cb-seg.s1.active[class] { color: #fff; }
+
+/* Nagłówki wierszy wyglądają jak dotychczasowe komórki */
+.stroke-table tbody th { color: inherit; font-weight: 400; background: none; }
+.stroke-table tr.active th { background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--accent); }
+.phases li.current { box-shadow: inset 4px 0 0 var(--accent); }
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.seg-btn:focus-visible { outline-offset: -4px; outline-color: currentColor; }
+.tab-panel:focus { outline: none; }
+.btn.icon { min-width: 36px; }
+@media (min-width: 701px) { html { scroll-padding-top: 90px; } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+</style>
 </head>
 <body>
+  <a class="skip-link" href="#main" data-i18n="skip">Przejdź do treści</a>
+  <div id="a11y-polite" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="a11y-alert" class="sr-only" role="alert"></div>
   <header class="topbar">
     <div class="brand">
       <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
@@ -257,10 +311,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
       </div>
     </div>
 
-    <nav class="tabs" role="tablist">
-      <button class="tab active" role="tab" data-tab="dc" aria-selected="true" data-i18n="tabDC"></button>
-      <button class="tab" role="tab" data-tab="otto" aria-selected="false" data-i18n="tabOtto"></button>
-      <button class="tab" role="tab" data-tab="lesson" aria-selected="false" data-i18n="tabLesson"></button>
+    <nav class="tabs" role="tablist" data-i18n-aria="tabsLabel">
+      <button class="tab active" role="tab" id="tabbtn-dc" aria-controls="tab-dc" data-tab="dc" aria-selected="true" data-i18n="tabDC"></button>
+      <button class="tab" role="tab" id="tabbtn-otto" aria-controls="tab-otto" data-tab="otto" aria-selected="false" tabindex="-1" data-i18n="tabOtto"></button>
+      <button class="tab" role="tab" id="tabbtn-lesson" aria-controls="tab-lesson" data-tab="lesson" aria-selected="false" tabindex="-1" data-i18n="tabLesson"></button>
     </nav>
 
     <div class="toggles">
@@ -279,16 +333,16 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
     </div>
   </header>
 
-  <main>
+  <main id="main" tabindex="-1">
     <!-- ================= MODUŁ A: SILNIK DC ================= -->
-    <section id="tab-dc" class="tab-panel active" role="tabpanel">
+    <section id="tab-dc" class="tab-panel active" role="tabpanel" aria-labelledby="tabbtn-dc" tabindex="-1">
       <h2 class="module-title" data-i18n="dcTitle"></h2>
       <div class="module-grid">
         <div class="card viz-card">
           <div class="canvas-wrap">
-            <canvas id="dcCanvas" class="sim-canvas dc"></canvas>
+            <canvas id="dcCanvas" class="sim-canvas dc" role="img"></canvas>
           </div>
-          <div id="dcBadge" class="badge" role="status"></div>
+          <div id="dcBadge" class="badge"></div>
           <ul class="legend">
             <li><span class="sw sw-b"></span><b>B</b> – <span data-i18n="legendB"></span></li>
             <li><span class="sw sw-i"></span><b>I</b> – <span data-i18n="legendI"></span></li>
@@ -300,18 +354,18 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
         <aside class="card side">
           <h3 data-i18n="params"></h3>
           <div class="field">
-            <label for="dcU"><span data-i18n="voltage"></span> <output id="dcUOut"></output></label>
+            <label for="dcU"><span data-i18n="voltage"></span> <output id="dcUOut" aria-live="off"></output></label>
             <input type="range" id="dcU" min="0" max="12" step="0.5" value="6">
           </div>
           <div class="field">
-            <label for="dcN"><span data-i18n="turns"></span> <output id="dcNOut"></output></label>
+            <label for="dcN"><span data-i18n="turns"></span> <output id="dcNOut" aria-live="off"></output></label>
             <input type="range" id="dcN" min="1" max="50" step="1" value="20">
           </div>
           <div class="field">
-            <span class="field-label" data-i18n="polarity"></span>
+            <span class="field-label" id="dcPolLbl" data-i18n="polarity"></span>
             <div class="polarity-row">
               <span id="dcPolText" class="pol-text"></span>
-              <button class="btn" id="dcPol" data-i18n="reversePolarity"></button>
+              <button class="btn" id="dcPol" aria-labelledby="dcPol dcPolLbl" data-i18n="reversePolarity"></button>
             </div>
           </div>
 
@@ -331,21 +385,21 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
       <div class="lower-grid">
         <div class="card">
           <h3 data-i18n="torqueChart"></h3>
-          <canvas id="dcChart" class="chart-canvas"></canvas>
+          <canvas id="dcChart" class="chart-canvas" role="img"></canvas>
         </div>
         <div class="card info" data-i18n-html="dcInfoHtml"></div>
       </div>
     </section>
 
     <!-- ================= MODUŁ B: SILNIK OTTO ================= -->
-    <section id="tab-otto" class="tab-panel" role="tabpanel" hidden>
+    <section id="tab-otto" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-otto" tabindex="-1" hidden>
       <h2 class="module-title" data-i18n="ottoTitle"></h2>
       <div class="module-grid">
         <div class="card viz-card">
           <div class="canvas-wrap">
-            <canvas id="ottoCanvas" class="sim-canvas otto"></canvas>
+            <canvas id="ottoCanvas" class="sim-canvas otto" role="img"></canvas>
           </div>
-          <div id="ottoBadge" class="badge" role="status"></div>
+          <div id="ottoBadge" class="badge"></div>
           <div class="cycle-bar" id="cycleBar" aria-hidden="true">
             <div class="cb-seg s0"><span data-i18n="s0"></span></div>
             <div class="cb-seg s1"><span data-i18n="s1"></span></div>
@@ -360,15 +414,15 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
         <aside class="card side">
           <h3 data-i18n="params"></h3>
           <div class="field">
-            <label for="otEps"><span data-i18n="compression"></span> <output id="otEpsOut"></output></label>
+            <label for="otEps"><span data-i18n="compression"></span> <output id="otEpsOut" aria-live="off"></output></label>
             <input type="range" id="otEps" min="6" max="14" step="0.5" value="10">
           </div>
           <div class="field">
-            <label for="otAdv"><span data-i18n="advance"></span> <output id="otAdvOut"></output></label>
+            <label for="otAdv"><span data-i18n="advance"></span> <output id="otAdvOut" aria-live="off"></output></label>
             <input type="range" id="otAdv" min="0" max="45" step="1" value="25">
           </div>
           <div class="field">
-            <label for="otRpm"><span data-i18n="idle"></span> <output id="otRpmOut"></output></label>
+            <label for="otRpm"><span data-i18n="idle"></span> <output id="otRpmOut" aria-live="off"></output></label>
             <input type="range" id="otRpm" min="600" max="1200" step="50" value="800">
           </div>
 
@@ -394,7 +448,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
       <div class="lower-grid">
         <div class="card">
           <h3 data-i18n="pvChart"></h3>
-          <canvas id="pvChart" class="chart-canvas"></canvas>
+          <canvas id="pvChart" class="chart-canvas" role="img"></canvas>
           <ul class="legend small">
             <li><span class="sw" style="background:var(--st0)"></span><span data-i18n="s0"></span></li>
             <li><span class="sw" style="background:var(--st1)"></span><span data-i18n="s1"></span></li>
@@ -404,22 +458,22 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
         </div>
         <div class="card">
           <h3 data-i18n="strokeTable"></h3>
-          <div class="table-wrap">
+          <div class="table-wrap" role="region" tabindex="0" data-i18n-aria="strokeTable">
             <table class="stroke-table" id="strokeTable">
               <thead>
                 <tr>
-                  <th data-i18n="thStroke"></th>
-                  <th data-i18n="thPiston"></th>
-                  <th data-i18n="thIntake"></th>
-                  <th data-i18n="thExhaust"></th>
-                  <th data-i18n="thPhen"></th>
+                  <th scope="col" data-i18n="thStroke"></th>
+                  <th scope="col" data-i18n="thPiston"></th>
+                  <th scope="col" data-i18n="thIntake"></th>
+                  <th scope="col" data-i18n="thExhaust"></th>
+                  <th scope="col" data-i18n="thPhen"></th>
                 </tr>
               </thead>
               <tbody>
-                <tr data-stroke="0"><td><b>1. <span data-i18n="s0"></span></b></td><td data-i18n="posDown"></td><td class="v-open" data-i18n="open"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph0"></td></tr>
-                <tr data-stroke="1"><td><b>2. <span data-i18n="s1"></span></b></td><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph1"></td></tr>
-                <tr data-stroke="2"><td><b>3. <span data-i18n="s2"></span></b></td><td data-i18n="posDown"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph2"></td></tr>
-                <tr data-stroke="3"><td><b>4. <span data-i18n="s3"></span></b></td><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-open" data-i18n="open"></td><td data-i18n="ph3"></td></tr>
+                <tr data-stroke="0"><th scope="row"><b>1. <span data-i18n="s0"></span></b></th><td data-i18n="posDown"></td><td class="v-open" data-i18n="open"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph0"></td></tr>
+                <tr data-stroke="1"><th scope="row"><b>2. <span data-i18n="s1"></span></b></th><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph1"></td></tr>
+                <tr data-stroke="2"><th scope="row"><b>3. <span data-i18n="s2"></span></b></th><td data-i18n="posDown"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph2"></td></tr>
+                <tr data-stroke="3"><th scope="row"><b>4. <span data-i18n="s3"></span></b></th><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-open" data-i18n="open"></td><td data-i18n="ph3"></td></tr>
               </tbody>
             </table>
           </div>
@@ -429,7 +483,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
     </section>
 
     <!-- ================= SCENARIUSZ LEKCJI ================= -->
-    <section id="tab-lesson" class="tab-panel" role="tabpanel" hidden>
+    <section id="tab-lesson" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-lesson" tabindex="-1" hidden>
       <h2 class="module-title" data-i18n="lessonTitle"></h2>
       <div class="lesson-grid">
         <div class="card">
@@ -474,6 +528,27 @@ input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer;
   <footer class="footer"><a href="https://cappysoft.pl" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 CappySoft.pl</a></footer>
 
   <!-- Kolejność ma znaczenie: narzędzia → słowniki → rdzeń → moduły → app.js -->
+  <script>
+/* js/cappy-a11y.js */
+/* cappy-a11y v1 – fragmenty ze wzorca WCAG dla aplikacji CappySoft (kopia lokalna) */
+
+// cappy-a11y v1 – announce (dostosowane: gdy otwarte jest okno, komunikat trafia do środka, bo reszta strony jest wtedy wyłączona)
+const A11Y_LIVE = {};
+function announce(text, urgent = false) {
+  const id = urgent ? 'a11y-alert' : 'a11y-polite';
+  const el = A11Y_LIVE[id] = A11Y_LIVE[id] || document.getElementById(id);
+  if (!el) return;
+  setTimeout(() => {
+    const host = document.querySelector('dialog[open]') || document.body;
+    if (el.parentNode !== host) host.append(el);
+    el.textContent = '';
+    // krótka przerwa, żeby czytnik ogłosił ten sam tekst ponownie
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.textContent = text; }, 50);
+  }, 0);
+}
+
+</script>
   <script>
 /* js/core/utils.js */
 'use strict';
@@ -696,7 +771,17 @@ CSPS.translations.pl = {
       <li>Zmień stopień sprężania z 6 na 12. Jak zmieniły się pole pętli na wykresie p-V oraz sprawność?</li>
       <li>Znajdź wyprzedzenie zapłonu, przy którym praca netto na cykl jest największa. Dlaczego zbyt wczesny zapłon jest niekorzystny?</li>
     </ol>`,
-    printSheet: 'Drukuj arkusz'
+    printSheet: 'Drukuj arkusz',
+
+    /* cappy-a11y v1 */
+    skip: 'Przejdź do treści',
+    tabsLabel: 'Moduły',
+    cvDC: 'Przekrój silnika prądu stałego. {state}. Kąt ramki {angle}, natężenie prądu {I}, kierunek obrotów: {dir}.',
+    cvDCRun: 'Animacja: przekrój silnika prądu stałego. Zatrzymaj ją, aby poznać stan; wartości są w tabeli Pomiary.',
+    cvTorque: 'Wykres momentu obrotowego w zależności od kąta ramki. Największy moment {max} mN·m, średni {mean} mN·m, zero w martwych punktach przy 90° i 270°.',
+    cvOtto: 'Przekrój silnika czterosuwowego. {state}. Kąt wału {angle}, tłok: {piston}.',
+    cvOttoRun: 'Animacja: przekrój silnika czterosuwowego. Zatrzymaj ją, aby poznać stan; wartości są w tabeli Pomiary.',
+    cvPV: 'Wykres ciśnienia od objętości: zamknięta pętla czterech suwów. Ciśnienie największe {peak} bar, zapłon {adv}° przed ZZ, praca na cykl {work} J.'
 };
 
 </script>
@@ -888,7 +973,17 @@ CSPS.translations.en = {
       <li>Change the compression ratio from 6 to 12. How did the area of the p-V loop and the efficiency change?</li>
       <li>Find the ignition advance that gives the largest net work per cycle. Why is too early ignition unfavourable?</li>
     </ol>`,
-    printSheet: 'Print worksheet'
+    printSheet: 'Print worksheet',
+
+    /* cappy-a11y v1 */
+    skip: 'Skip to content',
+    tabsLabel: 'Modules',
+    cvDC: 'Cross-section of a DC motor. {state}. Loop angle {angle}, current {I}, direction of rotation: {dir}.',
+    cvDCRun: 'Animation: cross-section of a DC motor. Pause it to hear the state; the values are in the measurements table.',
+    cvTorque: 'Torque against loop angle. Highest torque {max} mN·m, mean {mean} mN·m, zero at the dead points at 90° and 270°.',
+    cvOtto: 'Cross-section of a four-stroke engine. {state}. Crank angle {angle}, piston: {piston}.',
+    cvOttoRun: 'Animation: cross-section of a four-stroke engine. Pause it to hear the state; the values are in the measurements table.',
+    cvPV: 'Pressure against volume: a closed loop of four strokes. Highest pressure {peak} bar, ignition {adv}° before TDC, work per cycle {work} J.'
 };
 
 </script>
@@ -924,6 +1019,7 @@ CSPS.translations.en = {
 
   function apply() {
     document.documentElement.lang = lang;
+    ['a11y-polite', 'a11y-alert'].forEach(id => { document.getElementById(id).textContent = ''; }); // cappy-a11y v1: bez starego komunikatu w poprzednim języku
     document.title = t('docTitle');
     $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
     $$('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
@@ -959,7 +1055,7 @@ CSPS.translations.en = {
       dark: document.documentElement.dataset.theme === 'dark',
       bg: g('canvas'), panel: g('panel'), text: g('text'), muted: g('muted'), grid: g('grid'), border: g('border'),
       metal: g('metal'), metalDark: g('metal-dark'), metalLight: g('metal-light'), metalEdge: g('metal-edge'),
-      copper: g('copper'), B: g('vec-b'), I: g('vec-i'), F: g('vec-f'), accent: g('accent'),
+      copper: g('copper'), B: g('vec-b'), Bt: g('vec-b-text'), I: g('vec-i'), F: g('vec-f'), accent: g('accent'),
       magN: g('mag-n'), magS: g('mag-s'), st: [g('st0'), g('st1'), g('st2'), g('st3')]
     });
   }
@@ -1098,12 +1194,24 @@ CSPS.translations.en = {
   const { t, fmt } = CSPS.i18n;
 
   const ICON = {
-    play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>',
-    pause: '<svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/></svg>',
-    back: '<svg viewBox="0 0 24 24"><path d="M6 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 5.5v13L9 12z" fill="currentColor"/></svg>',
-    fwd: '<svg viewBox="0 0 24 24"><path d="M18 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 5.5v13L15 12z" fill="currentColor"/></svg>'
+    play: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>',
+    pause: '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/></svg>',
+    back: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 5.5v13L9 12z" fill="currentColor"/></svg>',
+    fwd: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 5.5v13L15 12z" fill="currentColor"/></svg>'
   };
   const timebars = [];
+  /**
+   * cappy-a11y v1: opis rysunku (role=img) i komunikat dla czytnika.
+   * W czasie ruchu opis się nie zmienia i nic nie jest czytane; po pauzie i po kroku czytnik słyszy stan.
+   */
+  function describe(sim, canvas, running, state, short) {
+    const s = sim.playing ? running : state;
+    if (canvas.getAttribute('aria-label') !== s) canvas.setAttribute('aria-label', s);
+    const now = sim.playing ? '' : short, before = sim.a11yState;
+    if (before === now) return;
+    sim.a11yState = now;
+    if (now && before !== undefined) announce(now);
+  }
 
   /**
    * Suwak slow motion: pozycja 100 = czas rzeczywisty (1:1),
@@ -1133,11 +1241,14 @@ CSPS.translations.en = {
         <label class="tb-label" for="${id}-speed" data-k="slowMotion"></label>
         <input type="range" id="${id}-speed" min="0" max="100" step="1" value="${sim.speedPos}">
         <div class="tb-ends"><span data-k="slowest"></span><span data-k="realTime"></span></div>
-        <output class="tb-readout"></output>
+        <output class="tb-readout" aria-live="off"></output>
       </div>
       <button class="btn" data-act="reset" data-k="reset"></button>`;
     const playBtn = $('[data-act="play"]', el);
     const out = $('.tb-readout', el);
+    // cappy-a11y v1: suwak tempa podaje czytnikowi opis tempa, a nie samą liczbę 0–100
+    const speed = $('input[type=range]', el);
+    const speedValue = () => setTimeout(() => speed.setAttribute('aria-valuetext', out.textContent), 200);
     const tb = {
       sim,
       refreshLabels() {
@@ -1146,7 +1257,7 @@ CSPS.translations.en = {
         $('[data-act="fwd"]', el).title = t('stepFwd');
         $('[data-act="back"]', el).setAttribute('aria-label', t('stepBack'));
         $('[data-act="fwd"]', el).setAttribute('aria-label', t('stepFwd'));
-        this.refreshPlay();
+        this.refreshPlay(); speedValue();
       },
       refreshPlay() {
         playBtn.innerHTML = sim.playing ? ICON.pause : ICON.play;
@@ -1159,12 +1270,12 @@ CSPS.translations.en = {
     $('[data-act="back"]', el).addEventListener('click', () => { sim.playing = false; tb.refreshPlay(); sim.step(-1); });
     $('[data-act="fwd"]', el).addEventListener('click', () => { sim.playing = false; tb.refreshPlay(); sim.step(1); });
     $('[data-act="step"]', el).addEventListener('change', e => { sim.stepDeg = +e.target.value; });
-    $('input[type=range]', el).addEventListener('input', e => { sim.speedPos = +e.target.value; });
+    $('input[type=range]', el).addEventListener('input', e => { sim.speedPos = +e.target.value; speedValue(); });
     $('[data-act="reset"]', el).addEventListener('click', () => {
       sim.reset();
       $('input[type=range]', el).value = sim.speedPos;
       $('[data-act="step"]', el).value = sim.stepDeg;
-      tb.refreshPlay();
+      tb.refreshPlay(); speedValue();
     });
     sim.timebar = tb;
     timebars.push(tb);
@@ -1185,7 +1296,7 @@ CSPS.translations.en = {
   }
 
   CSPS.i18n.onChange(() => timebars.forEach(tb => tb.refreshLabels()));
-  CSPS.time = { timeScale, buildTimebar, speedText, ICON };
+  CSPS.time = { describe, timeScale, buildTimebar, speedText, ICON };
 })();
 
 </script>
@@ -1202,12 +1313,12 @@ CSPS.translations.en = {
   const { t, fmt } = CSPS.i18n;
   const P = CSPS.theme.palette;   // obiekt aktualizowany przy zmianie motywu
   const { prep, arrow, text, roundRect, poly, chartFrame, niceTicks, niceMax } = CSPS.draw;
-  const { timeScale, buildTimebar, speedText } = CSPS.time;
+  const { timeScale, buildTimebar, speedText, describe } = CSPS.time;
 
   const DC = {
     U: 6, N: 20, pol: 1,
     phi: 25 * DEG, omega: 0,
-    playing: true, speedPos: 20, stepDeg: 5,
+    playing: !matchMedia('(prefers-reduced-motion: reduce)').matches, speedPos: 20, stepDeg: 5,
     // Stałe fizyczne modelu
     k1: 0.0008,          // 2·r·L·B dla jednego zwoju [N·m/A] (r = 2 cm, L = 4 cm, B = 0,5 T)
     b: 2e-5,             // tarcie lepkie [N·m·s/rad]
@@ -1251,7 +1362,7 @@ CSPS.translations.en = {
       this.phi = mod(this.phi + dir * s * this.stepDeg * DEG, TAU);
     },
     reset() {
-      this.phi = 25 * DEG; this.omega = this.omegaSS(); this.playing = true; this.speedPos = 20; this.stepDeg = 5;
+      this.phi = 25 * DEG; this.omega = this.omegaSS(); this.playing = !matchMedia('(prefers-reduced-motion: reduce)').matches; this.speedPos = 20; this.stepDeg = 5;
     },
     update(dtWall) {
       const target = this.omegaSS();
@@ -1276,7 +1387,7 @@ CSPS.translations.en = {
   }
   $('#dcU').addEventListener('input', e => { DC.U = +e.target.value; updateDCInputs(); });
   $('#dcN').addEventListener('input', e => { DC.N = +e.target.value; updateDCInputs(); });
-  $('#dcPol').addEventListener('click', () => { DC.pol *= -1; updateDCInputs(); });
+  $('#dcPol').addEventListener('click', () => { DC.pol *= -1; updateDCInputs(); announce($('#dcPolText').textContent); });
 
   function drawDC() {
     const { ctx, w, h } = prep(dcCanvas);
@@ -1393,7 +1504,7 @@ CSPS.translations.en = {
     {
       const p0 = P3(-0.95 * Bx, 1.62, 1.2), p1 = P3(0.95 * Bx, 1.62, 1.2);
       arrow(ctx, p0[0], p0[1], p1[0], p1[1], P.B, 4.5, 15);
-      text(ctx, 'B', (p0[0] + p1[0]) / 2, p0[1] - 13, { color: P.B, size: 16, weight: 800 });
+      text(ctx, 'B', (p0[0] + p1[0]) / 2, p0[1] - 13, { color: P.Bt, size: 16, weight: 800 });
     }
 
     // --- Komutator (pierścień rozcięty) ---
@@ -1480,7 +1591,7 @@ CSPS.translations.en = {
       const p0 = P3(0, -1.3, -L2), p1 = P3(0, 1.3, -L2);
       ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#f0a020'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); ctx.restore();
-      text(ctx, t('deadPoint'), p1[0], p1[1] - 12, { color: '#d98a00', size: 13, weight: 700, bg: P.bg });
+      text(ctx, t('deadPoint'), p1[0], p1[1] - 12, { color: P.dark ? '#d98a00' : '#8a4b00', size: 13, weight: 700, bg: P.bg });
     }
 
     // --- Wstawka: widok od strony komutatora (przekrój) ---
@@ -1560,9 +1671,10 @@ CSPS.translations.en = {
       ctx.fillRect(f.X(c - g), f.m.t, f.X(c + g) - f.X(c - g), f.ph);
     }
     ctx.restore();
-    for (const c of [90, 270]) text(ctx, t('deadPoint'), f.X(c), f.m.t + 10, { size: 10, color: '#d98a00', bg: P.bg });
+    for (const c of [90, 270]) text(ctx, t('deadPoint'), f.X(c), f.m.t + 10, { size: 10, color: P.dark ? '#d98a00' : '#8a4b00', bg: P.bg });
     // Średni moment
     const mean = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    dcChart.a11y = { max: fmt(maxT, 1), mean: fmt(mean, 1) };
     ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = P.muted; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(f.X(0), f.Y(mean)); ctx.lineTo(f.X(360), f.Y(mean)); ctx.stroke(); ctx.restore();
     text(ctx, `${t('meanLine')}: ${fmt(mean, 1)}`, f.X(360) - 4, f.Y(mean) - 9, { size: 10, align: 'right', color: P.muted, bg: P.bg });
@@ -1595,6 +1707,10 @@ CSPS.translations.en = {
     else if (!DC.conducting(DC.phi)) { cls = 'dead'; msg = t('stateDead'); }
     else { cls = 'ok'; msg = t('stateContact'); }
     badge.className = 'badge ' + cls; if (badge.textContent !== msg) badge.textContent = msg;
+    // cappy-a11y v1: opisy rysunków
+    const rd = k => $(`[data-r="${k}"]`, root).textContent;
+    describe(DC, dcCanvas, t('cvDCRun'), t('cvDC', { state: msg, angle: rd('angle'), I: rd('I'), dir: rd('dir') }), rd('angle') + '. ' + msg);
+    if (dcChart.a11y) { const s = t('cvTorque', dcChart.a11y); if (dcChart.getAttribute('aria-label') !== s) dcChart.setAttribute('aria-label', s); }
     DC.timebar.setReadout(speedText(DC.ts, DC.omega * DC.ts, DC.omega));
   }
 
@@ -1622,12 +1738,12 @@ CSPS.translations.en = {
   const { t, fmt } = CSPS.i18n;
   const P = CSPS.theme.palette;   // obiekt aktualizowany przy zmianie motywu
   const { prep, arrow, text, roundRect, poly, chartFrame, niceTicks, niceMax } = CSPS.draw;
-  const { timeScale, buildTimebar, speedText } = CSPS.time;
+  const { timeScale, buildTimebar, speedText, describe } = CSPS.time;
 
   const OT = {
     eps: 10, adv: 25, rpm: 800,
     theta: 30,                 // kąt obrotu wału [°], 0 = ZZ na początku ssania, cykl 0–720°
-    playing: true, speedPos: 20, stepDeg: 5,
+    playing: !matchMedia('(prefers-reduced-motion: reduce)').matches, speedPos: 20, stepDeg: 5,
     Vd: 500,                   // pojemność skokowa [cm³]
     gamma: 1.4, pIn: 0.9, pEx: 1.1, Q: 14,  // Q – ciepło spalania [bar·Vd]
     burn: 50, T1: 320, lam: 0.5 / 1.6,
@@ -1712,11 +1828,11 @@ CSPS.translations.en = {
     },
     omegaReal() { return this.rpm * TAU / 60; },
     step(dir) { this.theta = mod(this.theta + dir * this.stepDeg, 720); },
-    reset() { this.theta = 30; this.playing = true; this.speedPos = 20; this.stepDeg = 5; },
+    reset() { this.theta = 30; this.playing = !matchMedia('(prefers-reduced-motion: reduce)').matches; this.speedPos = 20; this.stepDeg = 5; },
     update(dtWall) {
       const om = this.omegaReal();
       this.ts = timeScale(this, om);
-      this.anim = (this.anim || 0) + dtWall;
+      if (this.playing || !matchMedia('(prefers-reduced-motion: reduce)').matches) this.anim = (this.anim || 0) + dtWall;
       if (this.playing) this.theta = mod(this.theta + om * this.ts * dtWall / DEG, 720);
     }
   };
@@ -1927,7 +2043,7 @@ CSPS.translations.en = {
       ctx.stroke();
       ctx.fillStyle = P.metalDark; ctx.fillRect(x - 0.13 * u, s0 - 0.04 * u, 0.26 * u, 0.04 * u);
       ctx.restore();
-      text(ctx, isOpen ? t('open') : t('closed'), x, headT - 0.45 * u, { size: 10, weight: 800, color: isOpen ? P.B : P.muted });
+      text(ctx, isOpen ? t('open') : t('closed'), x, headT - 0.45 * u, { size: 10, weight: 800, color: isOpen ? P.Bt : P.muted });
     }
 
     // Świeca zapłonowa
@@ -1950,7 +2066,7 @@ CSPS.translations.en = {
       ctx.beginPath(); ctx.moveTo(cx, headB + 0.03 * u);
       for (let z = 1; z <= 4; z++) ctx.lineTo(cx + (z % 2 ? 1 : -1) * 0.05 * u, headB + 0.03 * u + z * 0.035 * u);
       ctx.stroke(); ctx.restore();
-      text(ctx, t('lblSparkNow'), cx, headB + 0.45 * u, { size: 14, weight: 800, color: '#e8a400', bg: P.bg });
+      text(ctx, t('lblSparkNow'), cx, headB + 0.45 * u, { size: 14, weight: 800, color: P.dark ? '#e8a400' : '#8a5a00', bg: P.bg });
     }
 
     // Znaczniki ZZ / ZW
@@ -1977,7 +2093,7 @@ CSPS.translations.en = {
     text(ctx, t('lblSpark'), cx, headT - 0.82 * u, { size: 11, color: P.muted });
 
     // Nagłówek suwu
-    text(ctx, `${stroke + 1}. ${t('s' + stroke)}`, w - 14, 22, { size: 18, weight: 800, align: 'right', color: P.st[stroke] });
+    text(ctx, `${stroke + 1}. ${t('s' + stroke)}`, w - 14, 22, { size: 18, weight: 800, align: 'right', color: P.dark ? ['#4aa3f0', '#a08ae8', '#f08a24', '#a3acb7'][stroke] : ['#1a66b0', '#6a4bc4', '#9a5200', '#59626d'][stroke] });
     text(ctx, `θ = ${fmt(th, 0)}°`, w - 14, 44, { size: 13, align: 'right', color: P.muted });
     if (!OT.playing) text(ctx, t('paused'), w - 14, 64, { size: 11, align: 'right', color: P.muted, weight: 800 });
   }
@@ -2053,6 +2169,11 @@ CSPS.translations.en = {
     const badge = $('#ottoBadge');
     const m = `${st + 1}. ${t('s' + st)} · ${t('thIntake')}: ${st === 0 ? t('open') : t('closed')} · ${t('thExhaust')}: ${st === 3 ? t('open') : t('closed')}`;
     badge.className = 'badge'; if (badge.textContent !== m) badge.textContent = m;
+    // cappy-a11y v1: opisy rysunków
+    describe(OT, ottoCanvas, t('cvOttoRun'), t('cvOtto', { state: m, angle: fmt(th, 0) + '°', piston: t(st % 2 === 0 ? 'pistonDown' : 'pistonUp', { pct }) }), fmt(th, 0) + '°. ' + m);
+    const pv = t('cvPV', { peak: fmt(c.peak, 1), adv: OT.adv, work: fmt(c.W_J, 0) });
+    if (pvChart.getAttribute('aria-label') !== pv) pvChart.setAttribute('aria-label', pv);
+    if (warn.a11y !== msg) { if (warn.a11y !== undefined && msg) announce(msg); warn.a11y = msg; }
     OT.timebar.setReadout(speedText(OT.ts, OT.omegaReal() * OT.ts, OT.omegaReal()));
   }
 
@@ -2081,14 +2202,17 @@ CSPS.translations.en = {
   const timer = {
     durs: [600, 1500, 600], phase: 0, elapsed: 0, running: false, last: 0,
     toggle() { this.running = !this.running; this.last = performance.now(); this.render(); },
-    next() { if (this.phase < 3) { this.phase++; this.elapsed = 0; } this.render(); },
-    reset() { this.phase = 0; this.elapsed = 0; this.running = false; this.render(); },
+    next() { if (this.phase < 3) { this.phase++; this.elapsed = 0; } this.render(); this.say(); },
+    reset() { this.phase = 0; this.elapsed = 0; this.running = false; this.render(); this.say(); },
+    say() { announce($('#timerPhase').textContent); }, // cappy-a11y v1: zmiana fazy i koniec lekcji
     tick(now) {
       if (!this.running) return;
+      const before = this.phase;
       this.elapsed += (now - this.last) / 1000; this.last = now;
       while (this.phase < 3 && this.elapsed >= this.durs[this.phase]) { this.elapsed -= this.durs[this.phase]; this.phase++; }
       if (this.phase >= 3) { this.running = false; this.elapsed = 0; }
       this.render();
+      if (this.phase !== before) this.say();
     },
     render() {
       const done = this.phase >= 3;
@@ -2101,7 +2225,7 @@ CSPS.translations.en = {
         $('#ttFill' + i).style.width = (f * 100).toFixed(2) + '%';
       }
       $('#timerStart').textContent = this.running ? t('timerPause') : t('timerStart');
-      $$('.phases li').forEach(li => li.classList.toggle('current', +li.dataset.phase === this.phase));
+      $$('.phases li').forEach(li => { const on = +li.dataset.phase === this.phase; li.classList.toggle('current', on); if (on) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
     }
   };
   $('#timerStart').addEventListener('click', () => { if (timer.phase >= 3) timer.reset(); timer.toggle(); });
@@ -2137,18 +2261,26 @@ CSPS.translations.en = {
   let activeTab = 'dc';
   function showTab(name) {
     activeTab = name;
-    $$('.tab').forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+    $$('.tab').forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
     $$('.tab-panel').forEach(p => { p.hidden = p.id !== 'tab-' + name; p.classList.toggle('active', p.id === 'tab-' + name); });
   }
   $$('.tab').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  // cappy-a11y v1: strzałki, Home i End zmieniają zakładkę
+  $('.tabs').addEventListener('keydown', e => {
+    const all = $$('.tab'), i = all.indexOf(e.target);
+    const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key];
+    if (i < 0 || n === undefined) return;
+    e.preventDefault();
+    const b = all[(n + all.length) % all.length]; showTab(b.dataset.tab); b.focus();
+  });
   document.addEventListener('click', e => {
     const g = e.target.closest('[data-goto]');
-    if (g) { showTab(g.dataset.goto); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (g) { showTab(g.dataset.goto); $('#tab-' + g.dataset.goto).focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }
   });
 
   /* --- Klawiatura: spacja = play/pauza, ←/→ = krok --- */
   document.addEventListener('keydown', e => {
-    if (e.target.closest('input, select, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest('input, select, textarea, [role="tab"], .table-wrap') || e.ctrlKey || e.metaKey || e.altKey) return;
     const sim = CSPS.modules[activeTab] && CSPS.modules[activeTab].sim;
     if (!sim) return;
     if (e.code === 'Space') {
