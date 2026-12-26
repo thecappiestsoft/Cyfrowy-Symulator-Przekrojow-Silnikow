@@ -9,12 +9,12 @@
   const { t, fmt } = CSPS.i18n;
   const P = CSPS.theme.palette;   // obiekt aktualizowany przy zmianie motywu
   const { prep, arrow, text, roundRect, poly, chartFrame, niceTicks, niceMax } = CSPS.draw;
-  const { timeScale, buildTimebar, speedText } = CSPS.time;
+  const { timeScale, buildTimebar, speedText, describe } = CSPS.time;
 
   const DC = {
     U: 6, N: 20, pol: 1,
     phi: 25 * DEG, omega: 0,
-    playing: true, speedPos: 20, stepDeg: 5,
+    playing: !matchMedia('(prefers-reduced-motion: reduce)').matches, speedPos: 20, stepDeg: 5,
     // Stałe fizyczne modelu
     k1: 0.0008,          // 2·r·L·B dla jednego zwoju [N·m/A] (r = 2 cm, L = 4 cm, B = 0,5 T)
     b: 2e-5,             // tarcie lepkie [N·m·s/rad]
@@ -58,7 +58,7 @@
       this.phi = mod(this.phi + dir * s * this.stepDeg * DEG, TAU);
     },
     reset() {
-      this.phi = 25 * DEG; this.omega = this.omegaSS(); this.playing = true; this.speedPos = 20; this.stepDeg = 5;
+      this.phi = 25 * DEG; this.omega = this.omegaSS(); this.playing = !matchMedia('(prefers-reduced-motion: reduce)').matches; this.speedPos = 20; this.stepDeg = 5;
     },
     update(dtWall) {
       const target = this.omegaSS();
@@ -83,7 +83,7 @@
   }
   $('#dcU').addEventListener('input', e => { DC.U = +e.target.value; updateDCInputs(); });
   $('#dcN').addEventListener('input', e => { DC.N = +e.target.value; updateDCInputs(); });
-  $('#dcPol').addEventListener('click', () => { DC.pol *= -1; updateDCInputs(); });
+  $('#dcPol').addEventListener('click', () => { DC.pol *= -1; updateDCInputs(); announce($('#dcPolText').textContent); });
 
   function drawDC() {
     const { ctx, w, h } = prep(dcCanvas);
@@ -200,7 +200,7 @@
     {
       const p0 = P3(-0.95 * Bx, 1.62, 1.2), p1 = P3(0.95 * Bx, 1.62, 1.2);
       arrow(ctx, p0[0], p0[1], p1[0], p1[1], P.B, 4.5, 15);
-      text(ctx, 'B', (p0[0] + p1[0]) / 2, p0[1] - 13, { color: P.B, size: 16, weight: 800 });
+      text(ctx, 'B', (p0[0] + p1[0]) / 2, p0[1] - 13, { color: P.Bt, size: 16, weight: 800 });
     }
 
     // --- Komutator (pierścień rozcięty) ---
@@ -287,7 +287,7 @@
       const p0 = P3(0, -1.3, -L2), p1 = P3(0, 1.3, -L2);
       ctx.save(); ctx.setLineDash([5, 5]); ctx.strokeStyle = '#f0a020'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(p0[0], p0[1]); ctx.lineTo(p1[0], p1[1]); ctx.stroke(); ctx.restore();
-      text(ctx, t('deadPoint'), p1[0], p1[1] - 12, { color: '#d98a00', size: 13, weight: 700, bg: P.bg });
+      text(ctx, t('deadPoint'), p1[0], p1[1] - 12, { color: P.dark ? '#d98a00' : '#8a4b00', size: 13, weight: 700, bg: P.bg });
     }
 
     // --- Wstawka: widok od strony komutatora (przekrój) ---
@@ -367,9 +367,10 @@
       ctx.fillRect(f.X(c - g), f.m.t, f.X(c + g) - f.X(c - g), f.ph);
     }
     ctx.restore();
-    for (const c of [90, 270]) text(ctx, t('deadPoint'), f.X(c), f.m.t + 10, { size: 10, color: '#d98a00', bg: P.bg });
+    for (const c of [90, 270]) text(ctx, t('deadPoint'), f.X(c), f.m.t + 10, { size: 10, color: P.dark ? '#d98a00' : '#8a4b00', bg: P.bg });
     // Średni moment
     const mean = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    dcChart.a11y = { max: fmt(maxT, 1), mean: fmt(mean, 1) };
     ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = P.muted; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(f.X(0), f.Y(mean)); ctx.lineTo(f.X(360), f.Y(mean)); ctx.stroke(); ctx.restore();
     text(ctx, `${t('meanLine')}: ${fmt(mean, 1)}`, f.X(360) - 4, f.Y(mean) - 9, { size: 10, align: 'right', color: P.muted, bg: P.bg });
@@ -402,6 +403,10 @@
     else if (!DC.conducting(DC.phi)) { cls = 'dead'; msg = t('stateDead'); }
     else { cls = 'ok'; msg = t('stateContact'); }
     badge.className = 'badge ' + cls; if (badge.textContent !== msg) badge.textContent = msg;
+    // cappy-a11y v1: opisy rysunków
+    const rd = k => $(`[data-r="${k}"]`, root).textContent;
+    describe(DC, dcCanvas, t('cvDCRun'), t('cvDC', { state: msg, angle: rd('angle'), I: rd('I'), dir: rd('dir') }), rd('angle') + '. ' + msg);
+    if (dcChart.a11y) { const s = t('cvTorque', dcChart.a11y); if (dcChart.getAttribute('aria-label') !== s) dcChart.setAttribute('aria-label', s); }
     DC.timebar.setReadout(speedText(DC.ts, DC.omega * DC.ts, DC.omega));
   }
 

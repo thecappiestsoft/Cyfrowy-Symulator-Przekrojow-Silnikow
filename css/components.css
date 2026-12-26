@@ -10,8 +10,8 @@
   padding: 5px 10px; border-radius: 8px; font-size: .85rem; font-weight: 600;
   background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow);
 }
-.badge.ok { border-color: color-mix(in srgb, var(--vec-b) 60%, var(--border)); color: var(--vec-b); }
-.badge.dead { border-color: #e39a1b; color: #d27f00; background: color-mix(in srgb, #ffb12a 14%, var(--panel)); }
+.badge.ok { border-color: color-mix(in srgb, var(--vec-b) 60%, var(--border)); color: var(--vec-b-text); }
+.badge.dead { border-color: #e39a1b; color: var(--warn-text); background: color-mix(in srgb, #ffb12a 14%, var(--panel)); }
 .badge.stop { color: var(--muted); }
 
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 10px 0 0; font-size: .9rem; }
@@ -19,7 +19,7 @@
 .legend li { display: flex; align-items: center; gap: 6px; }
 .sw { width: 18px; height: 6px; border-radius: 3px; display: inline-block; }
 .sw-b { background: var(--vec-b); } .sw-i { background: var(--vec-i); } .sw-f { background: var(--vec-f); }
-.c-b { color: var(--vec-b); } .c-i { color: var(--vec-i); } .c-f { color: var(--vec-f); }
+.c-b { color: var(--vec-b-text); } .c-i { color: var(--vec-i); } .c-f { color: var(--vec-f); }
 
 /* ===== Pasek czasu ===== */
 .timebar {

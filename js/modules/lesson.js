@@ -7,14 +7,17 @@
   const timer = {
     durs: [600, 1500, 600], phase: 0, elapsed: 0, running: false, last: 0,
     toggle() { this.running = !this.running; this.last = performance.now(); this.render(); },
-    next() { if (this.phase < 3) { this.phase++; this.elapsed = 0; } this.render(); },
-    reset() { this.phase = 0; this.elapsed = 0; this.running = false; this.render(); },
+    next() { if (this.phase < 3) { this.phase++; this.elapsed = 0; } this.render(); this.say(); },
+    reset() { this.phase = 0; this.elapsed = 0; this.running = false; this.render(); this.say(); },
+    say() { announce($('#timerPhase').textContent); }, // cappy-a11y v1: zmiana fazy i koniec lekcji
     tick(now) {
       if (!this.running) return;
+      const before = this.phase;
       this.elapsed += (now - this.last) / 1000; this.last = now;
       while (this.phase < 3 && this.elapsed >= this.durs[this.phase]) { this.elapsed -= this.durs[this.phase]; this.phase++; }
       if (this.phase >= 3) { this.running = false; this.elapsed = 0; }
       this.render();
+      if (this.phase !== before) this.say();
     },
     render() {
       const done = this.phase >= 3;
@@ -27,7 +30,7 @@
         $('#ttFill' + i).style.width = (f * 100).toFixed(2) + '%';
       }
       $('#timerStart').textContent = this.running ? t('timerPause') : t('timerStart');
-      $$('.phases li').forEach(li => li.classList.toggle('current', +li.dataset.phase === this.phase));
+      $$('.phases li').forEach(li => { const on = +li.dataset.phase === this.phase; li.classList.toggle('current', on); if (on) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
     }
   };
   $('#timerStart').addEventListener('click', () => { if (timer.phase >= 3) timer.reset(); timer.toggle(); });

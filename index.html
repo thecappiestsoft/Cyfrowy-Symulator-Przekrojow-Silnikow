@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CSPS-Fizyka – Cyfrowy Symulator Przekrojów Silników</title>
+  <meta name="cappy-a11y" content="v1">
   <meta name="description" content="Interaktywny symulator silnika elektrycznego prądu stałego i czterosuwowego silnika spalinowego (cykl Otto) dla szkół.">
   <script>
     // Ustaw motyw przed renderowaniem, aby uniknąć mignięcia
@@ -21,8 +22,12 @@
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/modules.css">
+  <link rel="stylesheet" href="css/cappy-a11y.css">
 </head>
 <body>
+  <a class="skip-link" href="#main" data-i18n="skip">Przejdź do treści</a>
+  <div id="a11y-polite" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="a11y-alert" class="sr-only" role="alert"></div>
   <header class="topbar">
     <div class="brand">
       <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
@@ -37,10 +42,10 @@
       </div>
     </div>
 
-    <nav class="tabs" role="tablist">
-      <button class="tab active" role="tab" data-tab="dc" aria-selected="true" data-i18n="tabDC"></button>
-      <button class="tab" role="tab" data-tab="otto" aria-selected="false" data-i18n="tabOtto"></button>
-      <button class="tab" role="tab" data-tab="lesson" aria-selected="false" data-i18n="tabLesson"></button>
+    <nav class="tabs" role="tablist" data-i18n-aria="tabsLabel">
+      <button class="tab active" role="tab" id="tabbtn-dc" aria-controls="tab-dc" data-tab="dc" aria-selected="true" data-i18n="tabDC"></button>
+      <button class="tab" role="tab" id="tabbtn-otto" aria-controls="tab-otto" data-tab="otto" aria-selected="false" tabindex="-1" data-i18n="tabOtto"></button>
+      <button class="tab" role="tab" id="tabbtn-lesson" aria-controls="tab-lesson" data-tab="lesson" aria-selected="false" tabindex="-1" data-i18n="tabLesson"></button>
     </nav>
 
     <div class="toggles">
@@ -59,16 +64,16 @@
     </div>
   </header>
 
-  <main>
+  <main id="main" tabindex="-1">
     <!-- ================= MODUŁ A: SILNIK DC ================= -->
-    <section id="tab-dc" class="tab-panel active" role="tabpanel">
+    <section id="tab-dc" class="tab-panel active" role="tabpanel" aria-labelledby="tabbtn-dc" tabindex="-1">
       <h2 class="module-title" data-i18n="dcTitle"></h2>
       <div class="module-grid">
         <div class="card viz-card">
           <div class="canvas-wrap">
-            <canvas id="dcCanvas" class="sim-canvas dc"></canvas>
+            <canvas id="dcCanvas" class="sim-canvas dc" role="img"></canvas>
           </div>
-          <div id="dcBadge" class="badge" role="status"></div>
+          <div id="dcBadge" class="badge"></div>
           <ul class="legend">
             <li><span class="sw sw-b"></span><b>B</b> – <span data-i18n="legendB"></span></li>
             <li><span class="sw sw-i"></span><b>I</b> – <span data-i18n="legendI"></span></li>
@@ -80,18 +85,18 @@
         <aside class="card side">
           <h3 data-i18n="params"></h3>
           <div class="field">
-            <label for="dcU"><span data-i18n="voltage"></span> <output id="dcUOut"></output></label>
+            <label for="dcU"><span data-i18n="voltage"></span> <output id="dcUOut" aria-live="off"></output></label>
             <input type="range" id="dcU" min="0" max="12" step="0.5" value="6">
           </div>
           <div class="field">
-            <label for="dcN"><span data-i18n="turns"></span> <output id="dcNOut"></output></label>
+            <label for="dcN"><span data-i18n="turns"></span> <output id="dcNOut" aria-live="off"></output></label>
             <input type="range" id="dcN" min="1" max="50" step="1" value="20">
           </div>
           <div class="field">
-            <span class="field-label" data-i18n="polarity"></span>
+            <span class="field-label" id="dcPolLbl" data-i18n="polarity"></span>
             <div class="polarity-row">
               <span id="dcPolText" class="pol-text"></span>
-              <button class="btn" id="dcPol" data-i18n="reversePolarity"></button>
+              <button class="btn" id="dcPol" aria-labelledby="dcPol dcPolLbl" data-i18n="reversePolarity"></button>
             </div>
           </div>
 
@@ -111,21 +116,21 @@
       <div class="lower-grid">
         <div class="card">
           <h3 data-i18n="torqueChart"></h3>
-          <canvas id="dcChart" class="chart-canvas"></canvas>
+          <canvas id="dcChart" class="chart-canvas" role="img"></canvas>
         </div>
         <div class="card info" data-i18n-html="dcInfoHtml"></div>
       </div>
     </section>
 
     <!-- ================= MODUŁ B: SILNIK OTTO ================= -->
-    <section id="tab-otto" class="tab-panel" role="tabpanel" hidden>
+    <section id="tab-otto" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-otto" tabindex="-1" hidden>
       <h2 class="module-title" data-i18n="ottoTitle"></h2>
       <div class="module-grid">
         <div class="card viz-card">
           <div class="canvas-wrap">
-            <canvas id="ottoCanvas" class="sim-canvas otto"></canvas>
+            <canvas id="ottoCanvas" class="sim-canvas otto" role="img"></canvas>
           </div>
-          <div id="ottoBadge" class="badge" role="status"></div>
+          <div id="ottoBadge" class="badge"></div>
           <div class="cycle-bar" id="cycleBar" aria-hidden="true">
             <div class="cb-seg s0"><span data-i18n="s0"></span></div>
             <div class="cb-seg s1"><span data-i18n="s1"></span></div>
@@ -140,15 +145,15 @@
         <aside class="card side">
           <h3 data-i18n="params"></h3>
           <div class="field">
-            <label for="otEps"><span data-i18n="compression"></span> <output id="otEpsOut"></output></label>
+            <label for="otEps"><span data-i18n="compression"></span> <output id="otEpsOut" aria-live="off"></output></label>
             <input type="range" id="otEps" min="6" max="14" step="0.5" value="10">
           </div>
           <div class="field">
-            <label for="otAdv"><span data-i18n="advance"></span> <output id="otAdvOut"></output></label>
+            <label for="otAdv"><span data-i18n="advance"></span> <output id="otAdvOut" aria-live="off"></output></label>
             <input type="range" id="otAdv" min="0" max="45" step="1" value="25">
           </div>
           <div class="field">
-            <label for="otRpm"><span data-i18n="idle"></span> <output id="otRpmOut"></output></label>
+            <label for="otRpm"><span data-i18n="idle"></span> <output id="otRpmOut" aria-live="off"></output></label>
             <input type="range" id="otRpm" min="600" max="1200" step="50" value="800">
           </div>
 
@@ -174,7 +179,7 @@
       <div class="lower-grid">
         <div class="card">
           <h3 data-i18n="pvChart"></h3>
-          <canvas id="pvChart" class="chart-canvas"></canvas>
+          <canvas id="pvChart" class="chart-canvas" role="img"></canvas>
           <ul class="legend small">
             <li><span class="sw" style="background:var(--st0)"></span><span data-i18n="s0"></span></li>
             <li><span class="sw" style="background:var(--st1)"></span><span data-i18n="s1"></span></li>
@@ -184,22 +189,22 @@
         </div>
         <div class="card">
           <h3 data-i18n="strokeTable"></h3>
-          <div class="table-wrap">
+          <div class="table-wrap" role="region" tabindex="0" data-i18n-aria="strokeTable">
             <table class="stroke-table" id="strokeTable">
               <thead>
                 <tr>
-                  <th data-i18n="thStroke"></th>
-                  <th data-i18n="thPiston"></th>
-                  <th data-i18n="thIntake"></th>
-                  <th data-i18n="thExhaust"></th>
-                  <th data-i18n="thPhen"></th>
+                  <th scope="col" data-i18n="thStroke"></th>
+                  <th scope="col" data-i18n="thPiston"></th>
+                  <th scope="col" data-i18n="thIntake"></th>
+                  <th scope="col" data-i18n="thExhaust"></th>
+                  <th scope="col" data-i18n="thPhen"></th>
                 </tr>
               </thead>
               <tbody>
-                <tr data-stroke="0"><td><b>1. <span data-i18n="s0"></span></b></td><td data-i18n="posDown"></td><td class="v-open" data-i18n="open"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph0"></td></tr>
-                <tr data-stroke="1"><td><b>2. <span data-i18n="s1"></span></b></td><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph1"></td></tr>
-                <tr data-stroke="2"><td><b>3. <span data-i18n="s2"></span></b></td><td data-i18n="posDown"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph2"></td></tr>
-                <tr data-stroke="3"><td><b>4. <span data-i18n="s3"></span></b></td><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-open" data-i18n="open"></td><td data-i18n="ph3"></td></tr>
+                <tr data-stroke="0"><th scope="row"><b>1. <span data-i18n="s0"></span></b></th><td data-i18n="posDown"></td><td class="v-open" data-i18n="open"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph0"></td></tr>
+                <tr data-stroke="1"><th scope="row"><b>2. <span data-i18n="s1"></span></b></th><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph1"></td></tr>
+                <tr data-stroke="2"><th scope="row"><b>3. <span data-i18n="s2"></span></b></th><td data-i18n="posDown"></td><td class="v-closed" data-i18n="closed"></td><td class="v-closed" data-i18n="closed"></td><td data-i18n="ph2"></td></tr>
+                <tr data-stroke="3"><th scope="row"><b>4. <span data-i18n="s3"></span></b></th><td data-i18n="posUp"></td><td class="v-closed" data-i18n="closed"></td><td class="v-open" data-i18n="open"></td><td data-i18n="ph3"></td></tr>
               </tbody>
             </table>
           </div>
@@ -209,7 +214,7 @@
     </section>
 
     <!-- ================= SCENARIUSZ LEKCJI ================= -->
-    <section id="tab-lesson" class="tab-panel" role="tabpanel" hidden>
+    <section id="tab-lesson" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-lesson" tabindex="-1" hidden>
       <h2 class="module-title" data-i18n="lessonTitle"></h2>
       <div class="lesson-grid">
         <div class="card">
@@ -254,6 +259,7 @@
   <footer class="footer"><a href="https://cappysoft.pl" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">© 2026 CappySoft.pl</a></footer>
 
   <!-- Kolejność ma znaczenie: narzędzia → słowniki → rdzeń → moduły → app.js -->
+  <script src="js/cappy-a11y.js"></script>
   <script src="js/core/utils.js"></script>
   <script src="js/i18n/pl.js"></script>
   <script src="js/i18n/en.js"></script>

@@ -187,5 +187,15 @@ CSPS.translations.pl = {
       <li>Zmień stopień sprężania z 6 na 12. Jak zmieniły się pole pętli na wykresie p-V oraz sprawność?</li>
       <li>Znajdź wyprzedzenie zapłonu, przy którym praca netto na cykl jest największa. Dlaczego zbyt wczesny zapłon jest niekorzystny?</li>
     </ol>`,
-    printSheet: 'Drukuj arkusz'
+    printSheet: 'Drukuj arkusz',
+
+    /* cappy-a11y v1 */
+    skip: 'Przejdź do treści',
+    tabsLabel: 'Moduły',
+    cvDC: 'Przekrój silnika prądu stałego. {state}. Kąt ramki {angle}, natężenie prądu {I}, kierunek obrotów: {dir}.',
+    cvDCRun: 'Animacja: przekrój silnika prądu stałego. Zatrzymaj ją, aby poznać stan; wartości są w tabeli Pomiary.',
+    cvTorque: 'Wykres momentu obrotowego w zależności od kąta ramki. Największy moment {max} mN·m, średni {mean} mN·m, zero w martwych punktach przy 90° i 270°.',
+    cvOtto: 'Przekrój silnika czterosuwowego. {state}. Kąt wału {angle}, tłok: {piston}.',
+    cvOttoRun: 'Animacja: przekrój silnika czterosuwowego. Zatrzymaj ją, aby poznać stan; wartości są w tabeli Pomiary.',
+    cvPV: 'Wykres ciśnienia od objętości: zamknięta pętla czterech suwów. Ciśnienie największe {peak} bar, zapłon {adv}° przed ZZ, praca na cykl {work} J.'
 };

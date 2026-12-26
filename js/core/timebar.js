@@ -5,12 +5,24 @@
   const { t, fmt } = CSPS.i18n;
 
   const ICON = {
-    play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>',
-    pause: '<svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/></svg>',
-    back: '<svg viewBox="0 0 24 24"><path d="M6 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 5.5v13L9 12z" fill="currentColor"/></svg>',
-    fwd: '<svg viewBox="0 0 24 24"><path d="M18 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 5.5v13L15 12z" fill="currentColor"/></svg>'
+    play: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" fill="currentColor"/></svg>',
+    pause: '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/></svg>',
+    back: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 5.5v13L9 12z" fill="currentColor"/></svg>',
+    fwd: '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 5v14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5 5.5v13L15 12z" fill="currentColor"/></svg>'
   };
   const timebars = [];
+  /**
+   * cappy-a11y v1: opis rysunku (role=img) i komunikat dla czytnika.
+   * W czasie ruchu opis się nie zmienia i nic nie jest czytane; po pauzie i po kroku czytnik słyszy stan.
+   */
+  function describe(sim, canvas, running, state, short) {
+    const s = sim.playing ? running : state;
+    if (canvas.getAttribute('aria-label') !== s) canvas.setAttribute('aria-label', s);
+    const now = sim.playing ? '' : short, before = sim.a11yState;
+    if (before === now) return;
+    sim.a11yState = now;
+    if (now && before !== undefined) announce(now);
+  }
 
   /**
    * Suwak slow motion: pozycja 100 = czas rzeczywisty (1:1),
@@ -40,11 +52,14 @@
         <label class="tb-label" for="${id}-speed" data-k="slowMotion"></label>
         <input type="range" id="${id}-speed" min="0" max="100" step="1" value="${sim.speedPos}">
         <div class="tb-ends"><span data-k="slowest"></span><span data-k="realTime"></span></div>
-        <output class="tb-readout"></output>
+        <output class="tb-readout" aria-live="off"></output>
       </div>
       <button class="btn" data-act="reset" data-k="reset"></button>`;
     const playBtn = $('[data-act="play"]', el);
     const out = $('.tb-readout', el);
+    // cappy-a11y v1: suwak tempa podaje czytnikowi opis tempa, a nie samą liczbę 0–100
+    const speed = $('input[type=range]', el);
+    const speedValue = () => setTimeout(() => speed.setAttribute('aria-valuetext', out.textContent), 200);
     const tb = {
       sim,
       refreshLabels() {
@@ -53,7 +68,7 @@
         $('[data-act="fwd"]', el).title = t('stepFwd');
         $('[data-act="back"]', el).setAttribute('aria-label', t('stepBack'));
         $('[data-act="fwd"]', el).setAttribute('aria-label', t('stepFwd'));
-        this.refreshPlay();
+        this.refreshPlay(); speedValue();
       },
       refreshPlay() {
         playBtn.innerHTML = sim.playing ? ICON.pause : ICON.play;
@@ -66,12 +81,12 @@
     $('[data-act="back"]', el).addEventListener('click', () => { sim.playing = false; tb.refreshPlay(); sim.step(-1); });
     $('[data-act="fwd"]', el).addEventListener('click', () => { sim.playing = false; tb.refreshPlay(); sim.step(1); });
     $('[data-act="step"]', el).addEventListener('change', e => { sim.stepDeg = +e.target.value; });
-    $('input[type=range]', el).addEventListener('input', e => { sim.speedPos = +e.target.value; });
+    $('input[type=range]', el).addEventListener('input', e => { sim.speedPos = +e.target.value; speedValue(); });
     $('[data-act="reset"]', el).addEventListener('click', () => {
       sim.reset();
       $('input[type=range]', el).value = sim.speedPos;
       $('[data-act="step"]', el).value = sim.stepDeg;
-      tb.refreshPlay();
+      tb.refreshPlay(); speedValue();
     });
     sim.timebar = tb;
     timebars.push(tb);
@@ -92,5 +107,5 @@
   }
 
   CSPS.i18n.onChange(() => timebars.forEach(tb => tb.refreshLabels()));
-  CSPS.time = { timeScale, buildTimebar, speedText, ICON };
+  CSPS.time = { describe, timeScale, buildTimebar, speedText, ICON };
 })();

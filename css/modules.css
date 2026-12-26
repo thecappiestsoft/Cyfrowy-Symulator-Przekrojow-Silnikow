@@ -15,7 +15,7 @@
 .stroke-table tr { transition: background .2s; }
 .stroke-table tr.active td { background: var(--accent-soft); }
 .stroke-table tr.active td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
-.v-open { color: var(--vec-b); font-weight: 700; }
+.v-open { color: var(--vec-b-text); font-weight: 700; }
 .v-closed { color: var(--muted); }
 
 
